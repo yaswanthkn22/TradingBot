@@ -1,3 +1,5 @@
+import uuid
+
 from sqlalchemy.orm import Session
 
 from app.repositories.user_repository import UserRepository
@@ -29,6 +31,6 @@ class AuthenticationService:
 
         return user
 
-    def issue_access_token(self, user_id: int) -> str:
+    def issue_access_token(self, user_id: uuid.UUID) -> str:
         return create_access_token(user_id)
 

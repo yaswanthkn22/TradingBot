@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+
+{% block title %}{% if template %}Edit{% else %}Create{% endif %} Strategy Configuration — Trading Bot{% endblock %}
+
+{% block content %}
+<div class="card">
+    <h2>{% if template %}Edit Template: {{ template.name }}{% else %}New NIFTY Positional Strangle Template{% endif %}</h2>
+    <p style="color: var(--text-muted); margin-bottom: 1.5rem;">
+        Configure strike rules, position quantity, hedge protection, and dynamic rebalancing triggers.
+    </p>
+
+    <form method="post" action="/strategies/templates/save" style="max-width: 700px;">
+        <input type="hidden" name="template_id" value="{{ template.id if template else '' }}">
+        <input type="hidden" name="strategy_code" value="NIFTY_POSITIONAL_STRANGLE">
+
+        <div class="grid-2">
+            <div>
+                <label for="name">Template Display Name</label>
+                <input type="text" id="name" name="name" value="{{ template.name if template else 'Wednesday NIFTY Strangle' }}" required>
+            </div>
+            <div>
+                <label for="live_or_paper_mode">Execution Mode</label>
+                <select id="live_or_paper_mode" name="live_or_paper_mode">
+                    <option value="PAPER" {% if params.get('live_or_paper_mode') == 'PAPER' %}selected{% endif %}>PAPER (Simulated fills at real market LTP)</option>
+                    <option value="LIVE" {% if params.get('live_or_paper_mode') == 'LIVE' %}selected{% endif %}>LIVE (Direct Zerodha Execution)</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="grid-2">
+            <div>
+                <label for="position_quantity">Short Strangle Quantity (Units)</label>
+                <input type="number" id="position_quantity" name="position_quantity" value="{{ params.get('position_quantity', 50) }}" step="50" min="50" required>
+                <small style="color: var(--text-muted);">e.g. 50 units = 1 lot NIFTY</small>
+            </div>
+            <div>
+                <label for="strike_window_size">Realtime Strike Search Window (&plusmn; strikes from ATM)</label>
+                <input type="number" id="strike_window_size" name="strike_window_size" value="{{ params.get('strike_window_size', 40) }}" min="10" max="60" required>
+                <small style="color: var(--text-muted);">Range of strikes to subscribe and stream (default &plusmn;40)</small>
+            </div>
+        </div>
+
+        <div class="grid-2">
+            <div>
+                <label for="ce_hedge_quantity">CE Hedge Quantity (Units)</label>
+                <input type="number" id="ce_hedge_quantity" name="ce_hedge_quantity" value="{{ params.get('ce_hedge_quantity', 50) }}" step="50" min="50" required>
+            </div>
+            <div>
+                <label for="pe_hedge_quantity">PE Hedge Quantity (Units)</label>
+                <input type="number" id="pe_hedge_quantity" name="pe_hedge_quantity" value="{{ params.get('pe_hedge_quantity', 50) }}" step="50" min="50" required>
+            </div>
+        </div>
+
+        <div class="grid-2">
+            <div>
+                <label for="target_points">Profit Target (Points Decay)</label>
+                <input type="number" id="target_points" name="target_points" value="{{ params.get('target_points', 50.0) }}" step="1" required>
+            </div>
+            <div>
+                <label for="overall_stop_loss_points">Overall Stop Loss (Adverse Movement Points)</label>
+                <input type="number" id="overall_stop_loss_points" name="overall_stop_loss_points" value="{{ params.get('overall_stop_loss_points', 25.0) }}" step="1" required>
+            </div>
+        </div>
+
+        <div class="grid-2">
+            <div>
+                <label for="trailing_activation_points">Trailing Stop Activation (Points Decay)</label>
+                <input type="number" id="trailing_activation_points" name="trailing_activation_points" value="{{ params.get('trailing_activation_points', 40.0) }}" step="1" required>
+                <small style="color: var(--text-muted);">Activates at 80% of 50-pt target = 40 pts</small>
+            </div>
+            <div>
+                <label for="trailing_lock_percentage">Trailing Floor Lock %</label>
+                <input type="number" id="trailing_lock_percentage" name="trailing_lock_percentage" value="{{ params.get('trailing_lock_percentage', 80.0) }}" step="1" required>
+                <small style="color: var(--text-muted);">Locks 80% of peak profit points</small>
+            </div>
+        </div>
+
+        <div class="grid-2">
+            <div>
+                <label for="imbalance_threshold">Premium Imbalance Rebalance Threshold (%)</label>
+                <input type="number" id="imbalance_threshold" name="imbalance_threshold" value="{{ params.get('imbalance_threshold', 40.0) }}" step="1" required>
+            </div>
+            <div>
+                <label for="individual_leg_stop_loss_percentage">Individual Leg SL (%)</label>
+                <input type="number" id="individual_leg_stop_loss_percentage" name="individual_leg_stop_loss_percentage" value="{{ params.get('individual_leg_stop_loss_percentage', 50.0) }}" step="1" required>
+            </div>
+        </div>
+
+        <div class="grid-2">
+            <div>
+                <label for="maximum_rebalances">Maximum Rebalances</label>
+                <input type="number" id="maximum_rebalances" name="maximum_rebalances" value="{{ params.get('maximum_rebalances', 5) }}" min="0" max="10" required>
+            </div>
+            <div>
+                <label for="order_retry_count">Order Retry Count</label>
+                <input type="number" id="order_retry_count" name="order_retry_count" value="{{ params.get('order_retry_count', 3) }}" min="0" max="5" required>
+            </div>
+        </div>
+
+        <div style="display: flex; gap: 1rem; margin-top: 1.5rem;">
+            <button type="submit" class="btn">Save Configuration Template</button>
+            <a href="/strategies" class="btn btn-outline">Cancel</a>
+        </div>
+    </form>
+</div>
+{% endblock %}
+

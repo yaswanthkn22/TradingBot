@@ -1,3 +1,5 @@
+import uuid
+
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -22,8 +24,11 @@ class UserService:
         try:
             return self.users.create(email, hash_password(request.password))
         except IntegrityError as exc:
-            raise EmailAlreadyRegisteredError from exc
+            err_str = str(exc).lower()
+            if "unique" in err_str:
+                raise EmailAlreadyRegisteredError from exc
+            raise exc
 
-    def get_by_id(self, user_id: int):
+    def get_by_id(self, user_id: uuid.UUID):
         return self.users.get_by_id(user_id)
 

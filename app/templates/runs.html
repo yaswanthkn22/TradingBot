@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+
+{% block title %}Strategy Runs — Trading Bot{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+        <div>
+            <h2>Strategy Runs</h2>
+            <p style="color: var(--text-muted);">Active and completed execution runs across paper and live modes.</p>
+        </div>
+        <a href="/strategies" class="btn">+ Launch New Run</a>
+    </div>
+
+    {% if runs %}
+    <table>
+        <thead>
+            <tr>
+                <th>Run ID</th>
+                <th>Strategy</th>
+                <th>Mode</th>
+                <th>Status</th>
+                <th>Started</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for r in runs %}
+            <tr>
+                <td><code>{{ r.id | string | truncate(12, true, '...') }}</code></td>
+                <td>{{ r.strategy_code }}</td>
+                <td>
+                    <span class="badge {% if r.mode.value == 'LIVE' %}badge-danger{% else %}badge-info{% endif %}">
+                        {{ r.mode.value }}
+                    </span>
+                </td>
+                <td>
+                    {% if r.status.value == 'ACTIVE' %}
+                    <span class="badge badge-success">ACTIVE</span>
+                    {% elif r.status.value == 'DRAFT' %}
+                    <span class="badge badge-warning">DRAFT</span>
+                    {% elif r.status.value == 'EXITED' %}
+                    <span class="badge badge-danger">EXITED</span>
+                    {% else %}
+                    <span class="badge badge-info">{{ r.status.value }}</span>
+                    {% endif %}
+                </td>
+                <td>{{ r.started_at.strftime('%Y-%m-%d %H:%M') if r.started_at else 'Not started' }}</td>
+                <td>
+                    <a href="/strategy-runs/{{ r.id }}/view" class="btn btn-outline" style="padding: 0.3rem 0.6rem; font-size: 0.8rem;">Monitor</a>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <p style="color: var(--text-muted); padding: 1.5rem 0;">No strategy runs found. Go to <a href="/strategies">Strategies</a> to create a template and start a run.</p>
+    {% endif %}
+</div>
+{% endblock %}
+

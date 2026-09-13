@@ -26,9 +26,23 @@ if settings.database_url.startswith("sqlite"):
 
 
 def init_db() -> None:
-    from app.models.user import User  # noqa: F401
+    import app.models  # noqa: F401
+    from app.models.strategy_definition import StrategyDefinition
 
     Base.metadata.create_all(bind=engine)
+
+    with SessionLocal() as db:
+        existing = db.get(StrategyDefinition, "NIFTY_POSITIONAL_STRANGLE")
+        if not existing:
+            default_strat = StrategyDefinition(
+                code="NIFTY_POSITIONAL_STRANGLE",
+                name="NIFTY Positional Dynamic Short Strangle",
+                version="1.0",
+                active=True,
+                description="Positional short strangle on NIFTY weekly options with dynamic rebalancing and 3-layer risk protection.",
+            )
+            db.add(default_strat)
+            db.commit()
 
 
 def get_db() -> Generator[Session, None, None]:

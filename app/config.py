@@ -10,6 +10,7 @@ class Settings(BaseSettings):
     access_token_expire_minutes: int = 30
     auth_cookie_name: str = "access_token"
     auth_cookie_secure: bool = False
+    encryption_key: str = "ZEeQ8rElYy1sXP38gZE9metGu1NpWW8ZaaWY5ucb2Es="
 
     model_config = SettingsConfigDict(
         env_file=".env",

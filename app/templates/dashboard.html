@@ -1,14 +1,40 @@
 {% extends "base.html" %}
-{% block title %}Dashboard | Trading Bot{% endblock %}
-{% block content %}
-<nav>
-    <strong>Trading Bot</strong>
-    <form method="post" action="/auth/logout" style="display:inline">
-        <button type="submit">Logout</button>
-    </form>
-</nav>
-<h1>Welcome</h1>
-<p>Signed in as <strong>{{ user.email }}</strong>.</p>
-<p>User status: {{ user.status.value }}</p>
-{% endblock %}
 
+{% block title %}Dashboard — Trading Bot{% endblock %}
+
+{% block content %}
+<div class="card">
+    <h2>Welcome back, {{ user.email }}</h2>
+    <p style="color: var(--text-muted); margin-bottom: 1.5rem;">
+        Positional Dynamic Short Strangle Engine for NIFTY Weekly Options.
+    </p>
+
+    <div class="grid-2">
+        <div style="background: #f8fafc; padding: 1.25rem; border-radius: 6px; border: 1px solid var(--border);">
+            <h3>1. Broker Connection</h3>
+            <p style="color: var(--text-muted); font-size: 0.9rem; margin: 0.5rem 0 1rem 0;">
+                Connect your Zerodha Kite Connect credentials or check daily session token validity.
+            </p>
+            <a href="/broker" class="btn">Manage Broker</a>
+        </div>
+
+        <div style="background: #f8fafc; padding: 1.25rem; border-radius: 6px; border: 1px solid var(--border);">
+            <h3>2. Strategies & Templates</h3>
+            <p style="color: var(--text-muted); font-size: 0.9rem; margin: 0.5rem 0 1rem 0;">
+                Configure Wednesday 09:30 AM entry rules, hedges, target & trailing stop parameters.
+            </p>
+            <a href="/strategies" class="btn">View Strategies</a>
+        </div>
+    </div>
+</div>
+
+<div class="card">
+    <div style="display: flex; justify-content: space-between; align-items: center;">
+        <div>
+            <h2>Strategy Runs</h2>
+            <p style="color: var(--text-muted);">Launch paper trading simulations or monitor live market execution.</p>
+        </div>
+        <a href="/strategy-runs" class="btn btn-outline">View All Runs &rarr;</a>
+    </div>
+</div>
+{% endblock %}

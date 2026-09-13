@@ -1,3 +1,5 @@
+import uuid
+
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -8,7 +10,7 @@ class UserRepository:
     def __init__(self, db: Session):
         self.db = db
 
-    def get_by_id(self, user_id: int) -> User | None:
+    def get_by_id(self, user_id: uuid.UUID) -> User | None:
         return self.db.get(User, user_id)
 
     def get_by_email(self, email: str) -> User | None:
@@ -20,4 +22,3 @@ class UserRepository:
         self.db.commit()
         self.db.refresh(user)
         return user
-

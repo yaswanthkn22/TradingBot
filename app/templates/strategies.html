@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+
+{% block title %}Strategies & Configuration Templates — Trading Bot{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div style="display: flex; justify-content: space-between; align-items: center;">
+        <div>
+            <h2>Strategy Catalog</h2>
+            <p style="color: var(--text-muted);">Registered trading strategies supported by the execution engine.</p>
+        </div>
+    </div>
+
+    <table>
+        <thead>
+            <tr>
+                <th>Strategy Name</th>
+                <th>Code</th>
+                <th>Version</th>
+                <th>Status</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for s in strategies %}
+            <tr>
+                <td><strong>{{ s.name }}</strong></td>
+                <td><code>{{ s.code }}</code></td>
+                <td>v{{ s.version }}</td>
+                <td>
+                    {% if s.active %}
+                    <span class="badge badge-success">ACTIVE</span>
+                    {% else %}
+                    <span class="badge badge-danger">INACTIVE</span>
+                    {% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<div class="card">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+        <div>
+            <h2>Configuration Templates</h2>
+            <p style="color: var(--text-muted);">Reusable parameter templates to launch paper or live strategy runs.</p>
+        </div>
+        <a href="/strategies/templates/new" class="btn">+ Create Template</a>
+    </div>
+
+    {% if templates %}
+    <table>
+        <thead>
+            <tr>
+                <th>Template Name</th>
+                <th>Strategy</th>
+                <th>Quantity</th>
+                <th>Mode</th>
+                <th>Window Size</th>
+                <th>Target / SL</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for t in templates %}
+            <tr>
+                <td><strong>{{ t.name }}</strong></td>
+                <td><code>{{ t.strategy_code }}</code></td>
+                <td>{{ t.parameters.get('position_quantity', 50) }} qty</td>
+                <td>
+                    <span class="badge {% if t.parameters.get('live_or_paper_mode') == 'LIVE' %}badge-danger{% else %}badge-info{% endif %}">
+                        {{ t.parameters.get('live_or_paper_mode', 'PAPER') }}
+                    </span>
+                </td>
+                <td>&plusmn;{{ t.parameters.get('strike_window_size', 40) }} strikes</td>
+                <td>{{ t.parameters.get('target_points', 50) }} / {{ t.parameters.get('overall_stop_loss_points', 25) }} pts</td>
+                <td>
+                    <div style="display: flex; gap: 0.5rem;">
+                        <a href="/strategies/templates/{{ t.id }}/edit" class="btn btn-outline" style="padding: 0.3rem 0.6rem; font-size: 0.8rem;">Edit</a>
+                        <form method="post" action="/strategy-runs" style="display:inline; margin:0; padding:0;">
+                            <input type="hidden" name="template_id" value="{{ t.id }}">
+                            <button type="submit" class="btn" style="padding: 0.3rem 0.6rem; font-size: 0.8rem; background: var(--success);">Start Run</button>
+                        </form>
+                    </div>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <p style="color: var(--text-muted); padding: 1rem 0;">No templates configured yet. Click "+ Create Template" above to configure your first strategy run parameters.</p>
+    {% endif %}
+</div>
+{% endblock %}
+

@@ -1,0 +1,173 @@
+{% extends "base.html" %}
+
+{% block title %}Run {{ run.id | string | truncate(8, true, '') }} — Trading Bot{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+        <div>
+            <h2>Run: <code>{{ run.id }}</code></h2>
+            <div style="display: flex; gap: 0.5rem; align-items: center; margin-top: 0.25rem;">
+                <span class="badge {% if run.status.value == 'ACTIVE' %}badge-success{% elif run.status.value == 'DRAFT' %}badge-warning{% else %}badge-danger{% endif %}">
+                    {{ run.status.value }}
+                </span>
+                <span class="badge {% if run.mode.value == 'LIVE' %}badge-danger{% else %}badge-info{% endif %}">
+                    {{ run.mode.value }}
+                </span>
+                <span style="color: var(--text-muted); font-size: 0.85rem;">Strategy: {{ run.strategy_code }}</span>
+            </div>
+        </div>
+        <div style="display: flex; gap: 0.75rem;">
+            {% if run.status.value == 'DRAFT' %}
+            <form method="post" action="/strategy-runs/{{ run.id }}/start" style="display:inline; margin:0; padding:0;">
+                <button type="submit" class="btn" style="background: var(--success);">Start Run</button>
+            </form>
+            {% elif run.status.value == 'ACTIVE' %}
+            <form method="post" action="/strategy-runs/{{ run.id }}/exit" style="display:inline; margin:0; padding:0;">
+                <button type="submit" class="btn btn-danger">Exit Position</button>
+            </form>
+            {% endif %}
+            <a href="/strategy-runs" class="btn btn-outline">&larr; Back to Runs</a>
+        </div>
+    </div>
+
+    {% if run.start_failure_reason %}
+    <div style="background: #fee2e2; color: #b91c1c; padding: 0.75rem 1rem; border-radius: 6px; margin-bottom: 1rem; font-size: 0.9rem;">
+        <strong>Start Failed:</strong> {{ run.start_failure_reason }}
+    </div>
+    {% endif %}
+
+    {% if run.exit_reason %}
+    <div style="background: #f1f5f9; color: var(--text-muted); padding: 0.75rem 1rem; border-radius: 6px; margin-bottom: 1rem; font-size: 0.9rem;">
+        <strong>Exited:</strong> {{ run.exit_reason }}
+    </div>
+    {% endif %}
+
+    <div class="grid-2" style="margin-top: 1.5rem;">
+        <div style="background: #f8fafc; padding: 1.25rem; border-radius: 6px; border: 1px solid var(--border);">
+            <div style="color: var(--text-muted); font-size: 0.85rem;">Combined Premium & Decay</div>
+            <div class="stat-val" style="margin: 0.25rem 0;">{{ "%.1f" | format(pnl.combined_premium) }} pts</div>
+            <div style="font-size: 0.85rem; color: var(--text-muted);">
+                Harvested Decay: <strong style="color: var(--success);">{{ "%.1f" | format(pnl.profit_points) }} pts</strong> / Combined Target: <strong>{{ run.snapshot.parameters.get('target_points', 50.0) if run.snapshot else 50.0 }} pts</strong>
+            </div>
+        </div>
+
+        <div style="background: #f8fafc; padding: 1.25rem; border-radius: 6px; border: 1px solid var(--border);">
+            <div style="color: var(--text-muted); font-size: 0.85rem;">Trailing Stop Protection</div>
+            <div style="margin: 0.5rem 0;">
+                {% if pnl.trailing_active %}
+                <span class="badge badge-success">TRAILING ACTIVE</span>
+                <div style="margin-top: 0.5rem; font-size: 0.9rem;">
+                    Floor Level: <strong>{{ "%.1f" | format(pnl.trailing_floor_points) }} pts</strong>
+                    (Peak: {{ "%.1f" | format(pnl.max_profit_points) }} pts)
+                </div>
+                {% else %}
+                <span class="badge badge-warning">INACTIVE (Activates at +{{ run.snapshot.parameters.get('trailing_activation_points', 40.0) if run.snapshot else 40.0 }} pts)</span>
+                <div style="margin-top: 0.5rem; font-size: 0.85rem; color: var(--text-muted);">
+                    Combined Target: {{ run.snapshot.parameters.get('target_points', 50.0) if run.snapshot else 50.0 }} pts | Combined SL: -{{ run.snapshot.parameters.get('overall_stop_loss_points', 25.0) if run.snapshot else 25.0 }} pts
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card">
+    <h2>Active Strategy Legs</h2>
+    {% if open_legs %}
+    <table>
+        <thead>
+            <tr>
+                <th>Leg Type</th>
+                <th>Instrument</th>
+                <th>Strike</th>
+                <th>Quantity</th>
+                <th>Ref / Entry Price</th>
+                <th>Status</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for l in open_legs %}
+            <tr>
+                <td><strong>{{ l.leg_type.value }}</strong></td>
+                <td><code>{{ l.tradingsymbol }}</code></td>
+                <td>{{ l.strike }}</td>
+                <td>{{ l.current_quantity }}</td>
+                <td>₹{{ "%.2f" | format(l.entry_reference_price or 0.0) }}</td>
+                <td><span class="badge badge-success">{{ l.status.value }}</span></td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <p style="color: var(--text-muted);">No open positions currently held for this run.</p>
+    {% endif %}
+</div>
+
+<div class="card">
+    <h2>Order Execution History</h2>
+    {% if orders %}
+    <table>
+        <thead>
+            <tr>
+                <th>Operation</th>
+                <th>Side</th>
+                <th>Requested Qty</th>
+                <th>Filled Qty</th>
+                <th>Avg Fill Price</th>
+                <th>Status</th>
+                <th>Time</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for o in orders %}
+            <tr>
+                <td>{{ o.operation.value }}</td>
+                <td>
+                    <span class="badge {% if o.transaction_type.value == 'BUY' %}badge-info{% else %}badge-warning{% endif %}">
+                        {{ o.transaction_type.value }}
+                    </span>
+                </td>
+                <td>{{ o.requested_quantity }}</td>
+                <td>{{ o.filled_quantity }}</td>
+                <td>₹{{ "%.2f" | format(o.average_fill_price or 0.0) }}</td>
+                <td><span class="badge badge-success">{{ o.status.value }}</span></td>
+                <td>{{ o.submitted_at.strftime('%H:%M:%S') if o.submitted_at else '-' }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <p style="color: var(--text-muted);">No order instructions submitted yet.</p>
+    {% endif %}
+</div>
+
+<div class="card">
+    <h2>Strategy Audit Events</h2>
+    {% if events %}
+    <table>
+        <thead>
+            <tr>
+                <th>Time</th>
+                <th>Reason</th>
+                <th>Severity</th>
+                <th>Message</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for e in events %}
+            <tr>
+                <td>{{ e.occurred_at.strftime('%H:%M:%S') }}</td>
+                <td><code>{{ e.action_reason.value }}</code></td>
+                <td><span class="badge badge-info">{{ e.severity.value }}</span></td>
+                <td>{{ e.message }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <p style="color: var(--text-muted);">No events logged yet.</p>
+    {% endif %}
+</div>
+{% endblock %}
+

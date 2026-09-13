@@ -1,0 +1,117 @@
+{% extends "base.html" %}
+
+{% block title %}Broker Connection — Trading Bot{% endblock %}
+
+{% block content %}
+<div class="card">
+    <h2>Zerodha Broker Connection</h2>
+    <p style="color: var(--text-muted); margin-bottom: 1.5rem;">
+        Manage your Zerodha Kite Connect credentials and daily OAuth session.
+    </p>
+
+    {% if request.query_params.get('connected') %}
+    <div style="background: #ecfdf5; border: 1px solid #10b981; color: #065f46; padding: 0.75rem 1rem; border-radius: 6px; margin-bottom: 1.5rem; font-size: 0.9rem;">
+        ✓ Successfully authorized with Zerodha! Session token is active and ready to trade.
+    </div>
+    {% elif request.query_params.get('error') %}
+    <div style="background: #fef2f2; border: 1px solid #ef4444; color: #991b1b; padding: 0.75rem 1rem; border-radius: 6px; margin-bottom: 1.5rem; font-size: 0.9rem;">
+        ✕ Authorization failed: {{ request.query_params.get('error') }}
+    </div>
+    {% endif %}
+
+    <div style="background: #f1f5f9; border: 1px solid #cbd5e1; border-radius: 6px; padding: 1rem; margin-bottom: 1.5rem;">
+        <div style="font-weight: 600; font-size: 0.9rem; margin-bottom: 0.25rem;">Zerodha Kite Developer App Redirect URL</div>
+        <div style="font-size: 0.825rem; color: var(--text-muted); margin-bottom: 0.5rem;">
+            In your <a href="https://developers.kite.trade" target="_blank" style="color: var(--primary);">Kite Developer Dashboard</a>, set the <strong>Redirect URL</strong> of your app to:
+        </div>
+        <div style="display: flex; gap: 0.5rem; align-items: center;">
+            <input type="text" id="redirectUrlInput" readonly value="http://127.0.0.1:8000/broker/callback" style="font-family: monospace; font-size: 0.85rem; padding: 0.4rem 0.6rem; width: 340px; margin: 0; background: #fff;">
+            <button type="button" class="btn btn-outline" style="padding: 0.4rem 0.8rem; font-size: 0.85rem;" onclick="copyRedirectUrl()">Copy URL</button>
+        </div>
+    </div>
+
+    <div class="grid-2" style="margin-bottom: 1.5rem;">
+        <div style="background: #f8fafc; padding: 1rem; border-radius: 6px; border: 1px solid var(--border);">
+            <div style="color: var(--text-muted); font-size: 0.85rem;">Token Status</div>
+            <div style="margin-top: 0.25rem;">
+                {% if status.token_status.value == 'VALID' %}
+                    <span class="badge badge-success">VALID</span>
+                {% else %}
+                    <span class="badge badge-danger">EXPIRED</span>
+                {% endif %}
+            </div>
+            {% if status.token_expires_at %}
+            <div style="color: var(--text-muted); font-size: 0.75rem; margin-top: 0.5rem;">
+                Expires: {{ status.token_expires_at.strftime('%Y-%m-%d %H:%M UTC') }}
+            </div>
+            {% endif %}
+        </div>
+
+        <div style="background: #f8fafc; padding: 1rem; border-radius: 6px; border: 1px solid var(--border);">
+            <div style="color: var(--text-muted); font-size: 0.85rem;">Trading Readiness</div>
+            <div style="margin-top: 0.25rem;">
+                {% if status.ready_to_trade %}
+                    <span class="badge badge-success">READY TO TRADE</span>
+                {% else %}
+                    <span class="badge badge-warning">NOT READY</span>
+                {% endif %}
+            </div>
+            <div style="color: var(--text-muted); font-size: 0.75rem; margin-top: 0.5rem;">
+                Broker: {{ status.broker_status.value }}
+            </div>
+        </div>
+    </div>
+
+    {% if connection %}
+    <div style="display: flex; gap: 1rem; margin-bottom: 2rem;">
+        <button id="connectBtn" class="btn" onclick="connectKite()">Authorize with Zerodha</button>
+        <form method="post" action="/broker/disconnect" style="display:inline;">
+            <button type="submit" class="btn btn-outline">Disconnect</button>
+        </form>
+    </div>
+    {% endif %}
+</div>
+
+<div class="card">
+    <h2>{% if connection %}Update{% else %}Configure{% endif %} Zerodha API Credentials</h2>
+    <form method="post" action="/broker/save-credentials">
+        <div>
+            <label for="broker_user_id">Zerodha Client ID</label>
+            <input type="text" id="broker_user_id" name="broker_user_id" value="{{ connection.broker_user_id if connection else '' }}" required placeholder="e.g. AB1234">
+        </div>
+        <div>
+            <label for="api_key">API Key</label>
+            <input type="text" id="api_key" name="api_key" required placeholder="Enter Kite Connect API Key">
+        </div>
+        <div>
+            <label for="api_secret">API Secret</label>
+            <input type="password" id="api_secret" name="api_secret" required placeholder="Enter Kite Connect API Secret">
+        </div>
+        <button type="submit" class="btn">Save & Encrypt Credentials</button>
+    </form>
+</div>
+
+<script>
+async function connectKite() {
+    try {
+        const res = await fetch('/broker/login-url');
+        const data = await res.json();
+        if (data.login_url) {
+            window.location.href = data.login_url;
+        } else {
+            alert('Failed to get login URL: ' + JSON.stringify(data));
+        }
+    } catch (err) {
+        alert('Error: ' + err.message);
+    }
+}
+
+function copyRedirectUrl() {
+    const input = document.getElementById('redirectUrlInput');
+    input.select();
+    navigator.clipboard.writeText(input.value);
+    alert('Redirect URL copied to clipboard: ' + input.value);
+}
+</script>
+{% endblock %}
+
