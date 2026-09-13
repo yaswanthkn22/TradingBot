@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}Trading Bot{% endblock %}</title>
+    <style>
+        body { font-family: system-ui, sans-serif; max-width: 760px; margin: 3rem auto; padding: 0 1rem; color: #1f2937; }
+        form { display: grid; gap: .75rem; max-width: 360px; }
+        input, button { font: inherit; padding: .6rem; }
+        button { cursor: pointer; }
+        .error { color: #b91c1c; }
+        nav { display: flex; justify-content: space-between; margin-bottom: 2rem; }
+    </style>
+</head>
+<body>
+    {% block content %}{% endblock %}
+</body>
+</html>
+

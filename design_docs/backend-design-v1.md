@@ -18,6 +18,7 @@ The design prioritizes readability and simplicity while supporting FastAPI, Jinj
 - JSON stores strategy-specific parameters; typed Python/Pydantic models validate them before use.
 - Factories are retained for selecting strategy and broker implementations.
 - Global Singleton services are not used; dependencies are supplied explicitly.
+- Always follow fixed structure while coding, e.g we are going with controller, service, repository architecture, don't deviate from that, maintian consistency and readability
 
 The local processes are:
 

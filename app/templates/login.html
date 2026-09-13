@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Login | Trading Bot{% endblock %}
+{% block content %}
+<h1>Trading Bot</h1>
+<h2>Login</h2>
+{% if error %}<p class="error">{{ error }}</p>{% endif %}
+<form method="post" action="/auth/login">
+    <label for="email">Email</label>
+    <input id="email" name="email" type="email" required autocomplete="email">
+    <label for="password">Password</label>
+    <input id="password" name="password" type="password" required autocomplete="current-password">
+    <button type="submit">Login</button>
+</form>
+<p>Don't have an account? <a href="/auth/register">Create one</a></p>
+{% endblock %}
+

@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Dashboard | Trading Bot{% endblock %}
+{% block content %}
+<nav>
+    <strong>Trading Bot</strong>
+    <form method="post" action="/auth/logout" style="display:inline">
+        <button type="submit">Logout</button>
+    </form>
+</nav>
+<h1>Welcome</h1>
+<p>Signed in as <strong>{{ user.email }}</strong>.</p>
+<p>User status: {{ user.status.value }}</p>
+{% endblock %}
+
