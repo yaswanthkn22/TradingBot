@@ -1,11 +1,11 @@
-from fastapi import APIRouter, Form, HTTPException, Request, status
-from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
+from fastapi import APIRouter, HTTPException, Request, status
+from fastapi.responses import JSONResponse, RedirectResponse
 
-from app.dependencies import BrokerConnectionServiceDep, CurrentUser, TemplateServiceDep
+from app.dependencies import BrokerConnectionServiceDep, CurrentUser
 from app.domain.enums import BrokerCode, BrokerStatus, TokenStatus
 from app.schemas.broker import BrokerStatusResponse, SaveCredentialsRequest
 
-router = APIRouter(prefix="/broker", tags=["broker"])
+router = APIRouter(tags=["broker"])
 
 
 def _build_status_response(conn) -> BrokerStatusResponse:
@@ -33,27 +33,8 @@ def _build_status_response(conn) -> BrokerStatusResponse:
     )
 
 
-@router.get("", response_class=HTMLResponse)
-def broker_page(
-    request: Request,
-    current_user: CurrentUser,
-    broker_service: BrokerConnectionServiceDep,
-    template_service: TemplateServiceDep,
-):
-    conn = broker_service.get_primary_connection(current_user.id)
-    status_data = _build_status_response(conn)
-    return template_service.render(
-        request,
-        "broker.html",
-        {
-            "user": current_user,
-            "connection": conn,
-            "status": status_data,
-        },
-    )
-
-
-@router.get("/status", response_model=BrokerStatusResponse)
+@router.get("/api/broker/status", response_model=BrokerStatusResponse)
+@router.get("/broker/status", response_model=BrokerStatusResponse)
 def get_broker_status(
     current_user: CurrentUser,
     broker_service: BrokerConnectionServiceDep,
@@ -62,25 +43,50 @@ def get_broker_status(
     return _build_status_response(conn)
 
 
-@router.post("/save-credentials")
-def save_credentials(
+@router.post("/api/broker/credentials", response_model=BrokerStatusResponse)
+@router.post("/broker/save-credentials")
+async def save_credentials(
+    request: Request,
     current_user: CurrentUser,
     broker_service: BrokerConnectionServiceDep,
-    broker_user_id: str = Form(...),
-    api_key: str = Form(...),
-    api_secret: str = Form(...),
 ):
-    broker_service.save_or_update_connection(
+    content_type = request.headers.get("content-type", "")
+    is_json = "application/json" in content_type
+
+    if is_json:
+        body = await request.json()
+        broker_user_id = body.get("broker_user_id", "").strip()
+        api_key = body.get("api_key", "").strip()
+        api_secret = body.get("api_secret", "").strip()
+    else:
+        form = await request.form()
+        broker_user_id = str(form.get("broker_user_id", "")).strip()
+        api_key = str(form.get("api_key", "")).strip()
+        api_secret = str(form.get("api_secret", "")).strip()
+
+    if not broker_user_id or not api_key or not api_secret:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="broker_user_id, api_key, and api_secret are all required.",
+        )
+
+    conn = broker_service.save_or_update_connection(
         user_id=current_user.id,
         broker_user_id=broker_user_id,
         api_key=api_key,
         api_secret=api_secret,
         broker_code=BrokerCode.ZERODHA,
     )
+
+    status_resp = _build_status_response(conn)
+    if is_json or "application/json" in request.headers.get("accept", ""):
+        return status_resp
+
     return RedirectResponse("/broker", status_code=status.HTTP_303_SEE_OTHER)
 
 
-@router.get("/login-url")
+@router.get("/api/broker/login-url")
+@router.get("/broker/login-url")
 def get_login_url(
     current_user: CurrentUser,
     broker_service: BrokerConnectionServiceDep,
@@ -101,7 +107,7 @@ def get_login_url(
         )
 
 
-@router.get("/callback")
+@router.get("/broker/callback")
 def broker_callback(
     request: Request,
     broker_service: BrokerConnectionServiceDep,
@@ -111,20 +117,21 @@ def broker_callback(
     status_param: str | None = None,
 ):
     if not request_token:
-        return RedirectResponse("/broker?error=missing_token", status_code=status.HTTP_303_SEE_OTHER)
+        return RedirectResponse("/?broker_error=missing_token", status_code=status.HTTP_303_SEE_OTHER)
 
     conn = broker_service.get_primary_connection(current_user.id)
     if not conn:
-        return RedirectResponse("/broker?error=no_connection", status_code=status.HTTP_303_SEE_OTHER)
+        return RedirectResponse("/?broker_error=no_connection", status_code=status.HTTP_303_SEE_OTHER)
 
     try:
         broker_service.complete_token_exchange(conn.id, request_token)
-        return RedirectResponse("/broker?connected=1", status_code=status.HTTP_303_SEE_OTHER)
+        return RedirectResponse("/?broker_connected=1", status_code=status.HTTP_303_SEE_OTHER)
     except Exception as exc:
-        return RedirectResponse(f"/broker?error={exc}", status_code=status.HTTP_303_SEE_OTHER)
+        return RedirectResponse(f"/?broker_error={exc}", status_code=status.HTTP_303_SEE_OTHER)
 
 
-@router.post("/validate")
+@router.post("/api/broker/validate")
+@router.post("/broker/validate")
 def validate_broker(
     current_user: CurrentUser,
     broker_service: BrokerConnectionServiceDep,
@@ -137,13 +144,22 @@ def validate_broker(
     return {"is_valid": is_valid, "status": _build_status_response(conn).model_dump(mode="json")}
 
 
-@router.post("/disconnect")
+@router.post("/api/broker/disconnect")
+@router.post("/broker/disconnect")
 def disconnect_broker(
+    request: Request,
     current_user: CurrentUser,
     broker_service: BrokerConnectionServiceDep,
 ):
     conn = broker_service.get_primary_connection(current_user.id)
     if conn:
         broker_service.disconnect(conn.id)
-    return RedirectResponse("/broker", status_code=status.HTTP_303_SEE_OTHER)
 
+    is_json = (
+        "application/json" in request.headers.get("content-type", "")
+        or "application/json" in request.headers.get("accept", "")
+    )
+    if is_json:
+        return {"status": "disconnected"}
+
+    return RedirectResponse("/broker", status_code=status.HTTP_303_SEE_OTHER)

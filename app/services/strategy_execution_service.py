@@ -83,34 +83,34 @@ class StrategyExecutionService:
 
         short_ce_cand = entry_plan["short_ce"]
         short_pe_cand = entry_plan["short_pe"]
+        hedge_ce_cand = entry_plan["hedge_ce"]
+        hedge_pe_cand = entry_plan["hedge_pe"]
         qty = entry_plan["quantity"]
         ce_hedge_qty = entry_plan.get("ce_hedge_quantity", qty)
         pe_hedge_qty = entry_plan.get("pe_hedge_quantity", qty)
 
-        # Plan StrategyLegs
-        # Note: In production or paper, hedge tradingsymbols can be configured or derived
-        ce_hedge_symbol = entry_plan.get("ce_hedge_instrument") or f"{short_ce_cand.tradingsymbol}_HEDGE"
-        pe_hedge_symbol = entry_plan.get("pe_hedge_instrument") or f"{short_pe_cand.tradingsymbol}_HEDGE"
-
+        # Plan StrategyLegs with real resolved Zerodha instruments
         ce_hedge_leg = self.legs.create_leg(
             run_id=run_id,
             leg_type=LegType.HEDGE_CE,
-            instrument_token="HEDGE_CE",
-            tradingsymbol=ce_hedge_symbol,
-            strike=short_ce_cand.strike + 500,
+            instrument_token=hedge_ce_cand.instrument_token,
+            tradingsymbol=hedge_ce_cand.tradingsymbol,
+            strike=hedge_ce_cand.strike,
             option_type=OptionType.CE,
             expiry=datetime.now(timezone.utc).date(),
             intended_quantity=ce_hedge_qty,
+            entry_reference_price=hedge_ce_cand.ltp,
         )
         pe_hedge_leg = self.legs.create_leg(
             run_id=run_id,
             leg_type=LegType.HEDGE_PE,
-            instrument_token="HEDGE_PE",
-            tradingsymbol=pe_hedge_symbol,
-            strike=short_pe_cand.strike - 500,
+            instrument_token=hedge_pe_cand.instrument_token,
+            tradingsymbol=hedge_pe_cand.tradingsymbol,
+            strike=hedge_pe_cand.strike,
             option_type=OptionType.PE,
             expiry=datetime.now(timezone.utc).date(),
             intended_quantity=pe_hedge_qty,
+            entry_reference_price=hedge_pe_cand.ltp,
         )
         short_ce_leg = self.legs.create_leg(
             run_id=run_id,
@@ -136,8 +136,8 @@ class StrategyExecutionService:
         )
 
         planned_submissions = [
-            (ce_hedge_leg, TransactionType.BUY, ce_hedge_qty, OrderOperation.HEDGE, 5.0),
-            (pe_hedge_leg, TransactionType.BUY, pe_hedge_qty, OrderOperation.HEDGE, 5.0),
+            (ce_hedge_leg, TransactionType.BUY, ce_hedge_qty, OrderOperation.HEDGE, hedge_ce_cand.ltp),
+            (pe_hedge_leg, TransactionType.BUY, pe_hedge_qty, OrderOperation.HEDGE, hedge_pe_cand.ltp),
             (short_ce_leg, TransactionType.SELL, qty, OrderOperation.ENTRY, short_ce_cand.ltp),
             (short_pe_leg, TransactionType.SELL, qty, OrderOperation.ENTRY, short_pe_cand.ltp),
         ]

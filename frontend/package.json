@@ -1,0 +1,18 @@
+{
+  "name": "tradingbot-frontend",
+  "version": "1.0.0",
+  "private": true,
+  "description": "TradingBot Single-Page Application (SPA) React Frontend",
+  "scripts": {
+    "start": "echo 'Frontend is served natively by FastAPI at http://127.0.0.1:8000/'"
+  },
+  "dependencies": {
+    "react": "^18.2.0",
+    "react-dom": "^18.2.0",
+    "lucide-react": "^0.300.0"
+  },
+  "devDependencies": {
+    "tailwindcss": "^3.4.0"
+  }
+}
+

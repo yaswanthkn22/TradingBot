@@ -1,5 +1,6 @@
 from functools import lru_cache
 
+from pydantic import AliasChoices, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -11,6 +12,10 @@ class Settings(BaseSettings):
     auth_cookie_name: str = "access_token"
     auth_cookie_secure: bool = False
     encryption_key: str = "ZEeQ8rElYy1sXP38gZE9metGu1NpWW8ZaaWY5ucb2Es="
+    market_data_provider: str = Field(
+        default="zerodha",
+        validation_alias=AliasChoices("TRADINGBOT_MARKET_DATA_PROVIDER", "MARKET_DATA_PROVIDER"),
+    )
 
     model_config = SettingsConfigDict(
         env_file=".env",

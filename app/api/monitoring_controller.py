@@ -3,12 +3,12 @@ import uuid
 from fastapi import APIRouter, HTTPException, status
 
 from app.dependencies import CurrentUser, PnlServiceDep, PositionServiceDep, StrategyRunServiceDep
-from app.domain.enums import LegType
 
-router = APIRouter(prefix="/strategy-runs/{run_id}", tags=["monitoring"])
+router = APIRouter(tags=["monitoring"])
 
 
-@router.get("/orders")
+@router.get("/api/strategy-runs/{run_id}/orders")
+@router.get("/strategy-runs/{run_id}/orders")
 def get_orders(
     run_id: uuid.UUID,
     current_user: CurrentUser,
@@ -36,7 +36,8 @@ def get_orders(
     return result
 
 
-@router.get("/positions")
+@router.get("/api/strategy-runs/{run_id}/positions")
+@router.get("/strategy-runs/{run_id}/positions")
 def get_positions(
     run_id: uuid.UUID,
     current_user: CurrentUser,
@@ -62,7 +63,8 @@ def get_positions(
     ]
 
 
-@router.get("/legs")
+@router.get("/api/strategy-runs/{run_id}/legs")
+@router.get("/strategy-runs/{run_id}/legs")
 def get_legs(
     run_id: uuid.UUID,
     current_user: CurrentUser,
@@ -87,7 +89,8 @@ def get_legs(
     ]
 
 
-@router.get("/hedges")
+@router.get("/api/strategy-runs/{run_id}/hedges")
+@router.get("/strategy-runs/{run_id}/hedges")
 def get_hedges(
     run_id: uuid.UUID,
     current_user: CurrentUser,
@@ -112,7 +115,8 @@ def get_hedges(
     ]
 
 
-@router.get("/pnl")
+@router.get("/api/strategy-runs/{run_id}/pnl")
+@router.get("/strategy-runs/{run_id}/pnl")
 def get_pnl(
     run_id: uuid.UUID,
     current_user: CurrentUser,
@@ -130,6 +134,7 @@ def get_pnl(
             "realized_pnl": 0.0,
             "unrealized_pnl": 0.0,
             "net_pnl": 0.0,
+            "profit_points": 0.0,
             "max_profit_points": 0.0,
             "trailing_floor_points": -25.0,
             "trailing_active": False,
@@ -139,6 +144,7 @@ def get_pnl(
         "realized_pnl": latest_snapshot.realized_pnl,
         "unrealized_pnl": latest_snapshot.unrealized_pnl,
         "net_pnl": latest_snapshot.net_pnl,
+        "profit_points": latest_snapshot.profit_points if hasattr(latest_snapshot, "profit_points") else (latest_snapshot.net_pnl / 50.0 if latest_snapshot.net_pnl else 0.0),
         "max_profit_points": latest_snapshot.max_profit_points,
         "trailing_floor_points": latest_snapshot.trailing_floor_points,
         "trailing_active": latest_snapshot.trailing_active,
@@ -146,7 +152,8 @@ def get_pnl(
     }
 
 
-@router.get("/summary")
+@router.get("/api/strategy-runs/{run_id}/summary")
+@router.get("/strategy-runs/{run_id}/summary")
 def get_summary(
     run_id: uuid.UUID,
     current_user: CurrentUser,
@@ -171,7 +178,8 @@ def get_summary(
     }
 
 
-@router.get("/events")
+@router.get("/api/strategy-runs/{run_id}/events")
+@router.get("/strategy-runs/{run_id}/events")
 def get_events(
     run_id: uuid.UUID,
     current_user: CurrentUser,
@@ -194,11 +202,11 @@ def get_events(
     ]
 
 
-@router.get("/logs")
+@router.get("/api/strategy-runs/{run_id}/logs")
+@router.get("/strategy-runs/{run_id}/logs")
 def get_logs(
     run_id: uuid.UUID,
     current_user: CurrentUser,
     run_service: StrategyRunServiceDep,
 ):
     return get_events(run_id, current_user, run_service)
-

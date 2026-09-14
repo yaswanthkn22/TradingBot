@@ -92,6 +92,12 @@ def test_candidate_selection():
 def test_trailing_stop_and_overall_stop_evaluation():
     strategy = PositionalStrangleStrategy()
     params = PositionalStrangleParameters()
+    params = PositionalStrangleParameters(
+        short_ce_strike=25200.0,
+        short_pe_strike=24800.0,
+        ce_hedge_strike=25600.0,
+        pe_hedge_strike=24400.0,
+    )
 
     # 1. Normal state: Initial = 100, current = 90 -> profit 10 pts -> NO_ACTION
     dec = strategy.evaluate({

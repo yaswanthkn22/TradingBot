@@ -27,6 +27,14 @@ class BrokerConnectionRepository:
         )
         return self.db.scalar(stmt)
 
+    def get_any_valid_connection(self) -> BrokerConnection | None:
+        stmt = (
+            select(BrokerConnection)
+            .where(BrokerConnection.token_status == TokenStatus.VALID)
+            .order_by(BrokerConnection.updated_at.desc())
+        )
+        return self.db.scalar(stmt)
+
     def create(
         self,
         user_id: uuid.UUID,
