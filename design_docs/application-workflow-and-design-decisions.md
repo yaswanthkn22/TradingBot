@@ -8,40 +8,40 @@ It describes the product flow, domain concepts, state models, execution rules, s
 
 ## 2. Approved technology direction
 
-The first version will use server-rendered Jinja templates with MVC-style backend routes and controllers. Small JSON endpoints may be used where browser-side updates are useful. A background execution process will continue active strategy runs independently of the user's browser session.
+The system is built as a pure RESTful API backend (FastAPI) paired with a lightweight, browser-native React Single-Page Application (SPA) served statically from `app/static/`. Server-rendered Jinja templates have been retired in favor of clean JSON REST endpoints (`/api/*`).
 
-WebSockets, polling, or another live-update mechanism may be added later for real-time P&L, order, and position updates. A separate SPA frontend is not required initially.
+The frontend provides real-time polling (every 2.5s) for live P&L, trailing stop floors, position legs, order history, and audit logs. It runs instantly without any mandatory Node.js or npm build step.
 
-Jinja is preferred for the first version because the application is mainly composed of authentication, broker connection, configuration forms, strategy-run management, positions, orders, P&L, and logs. A separate frontend can be introduced later if mobile clients, highly interactive charts, or multiple frontend applications become necessary.
+A separate runner process (`python -m app.engine.worker`) executes active strategy runs, real-time WebSocket tick ingestion, 3 structural risk checks, trailing stops, and rebalance execution independently of the user's browser session.
 
 ## 3. High-level architecture
 
 ```text
-Browser
+React SPA Frontend (app/static/)
    |
+   | (Pure REST JSON API & OAuth callback)
    v
-Jinja MVC application
+FastAPI REST Application
    |
-   +-- Authentication
-   +-- Broker Connection
-   +-- Strategy Catalog
-   +-- Configuration Templates
-   +-- Strategy Runs
-   +-- Order Execution
-   +-- Positions and P&L
+   +-- Authentication (/api/auth)
+   +-- Broker Connection (/api/broker)
+   +-- Strategy Catalog (/api/strategies)
+   +-- Configuration Templates (/api/strategy-configurations)
+   +-- Strategy Runs (/api/strategy-runs)
+   +-- Monitoring & PnL (/api/strategy-runs/{id}/pnl, /positions, etc.)
    +-- Logs and Audit
    |
    v
-Background strategy runner
+Background strategy runner (app.engine.worker)
    |
    v
-Broker adapter
+MarketDataGatewayFactory & BrokerGatewayFactory
    |
    v
-Zerodha Kite Connect
+Zerodha Kite Connect & KiteTicker WebSocket (or MockGateway in test/dev mode)
 ```
 
-The browser is only a user interface. It must not continue a strategy run, decide whether an order is safe, or act as the authoritative source of order, position, or P&L state.
+The browser is strictly a user interface. It never executes risk checks, places raw orders directly, or acts as the authoritative source of truth.
 
 ## 4. Core domain terminology
 

@@ -8,23 +8,26 @@ The design prioritizes readability and simplicity while supporting FastAPI, Jinj
 
 ## 2. Technology and process decisions
 
-- FastAPI provides HTTP routes and dependency injection.
-- Always use python virtual environemnt using VENV package
-- Jinja provides server-rendered pages.
-- SQLite is the initial database.
-- Zerodha is the first broker.
-- Zerodha WebSocket provides market data.
+- FastAPI provides pure HTTP RESTful API routes and dependency injection.
+- Always use python virtual environment using VENV package.
+- Modern React Single-Page Application (SPA) served natively from `app/static/` (React 18, Tailwind CSS, Lucide icons) with zero Node.js build requirement to run out-of-the-box.
+- All backend controllers return 100% JSON (Jinja server-side template rendering has been completely retired).
+- Centralized constants in `app/constants.py` eliminate all hardcoded magic numbers.
+- SQLite is the initial database (WAL mode, UUID primary keys).
+- Zerodha Kite Connect is the production broker gateway.
+- Market data gateway selection is strictly explicit via `MARKET_DATA_PROVIDER` (`zerodha` or `mock`).
+- Fail-fast architecture: In `zerodha` mode, the worker exits cleanly with clear instructions if no valid token is authenticated, never silently falling back to mock ticks. Mock market data gateway is strictly isolated in `tests/mocks/`.
 - A separate runner process executes strategy runs, including local paper runs.
 - JSON stores strategy-specific parameters; typed Python/Pydantic models validate them before use.
-- Factories are retained for selecting strategy and broker implementations.
+- Factories are retained for selecting strategy, broker, and market data gateway implementations.
 - Global Singleton services are not used; dependencies are supplied explicitly.
-- Always follow fixed structure while coding, e.g we are going with controller, service, repository architecture, don't deviate from that, maintian consistency and readability
+- Always follow fixed structure while coding: Controller -> Application Service -> Domain Strategy/Risk Rules -> Repository/External Gateway.
 
 The local processes are:
 
 ```text
-Web process:    FastAPI, Jinja, authentication, configuration, monitoring
-Runner process: market data, strategy evaluation, execution, reconciliation
+Web process:    FastAPI REST API, React SPA static server, auth, broker, runs, monitoring
+Runner process: market data streaming, strategy evaluation, risk checks, reconciliation
 ```
 
 Start them separately:

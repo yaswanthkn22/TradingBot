@@ -5,6 +5,12 @@ import uuid
 
 from sqlalchemy.orm import Session
 
+from app.constants import (
+    DEFAULT_FALLBACK_SPOT,
+    NIFTY_INDEX_SYMBOL,
+    NIFTY_INDEX_TOKEN,
+    NIFTY_STRIKE_STEP,
+)
 from app.domain.enums import ActionReason, LegStatus, LegType, OptionType
 from app.domain.strategies.base import CandidateStrike, DecisionType, StrategyDecision
 from app.domain.strategies.positional_strangle import PositionalStrangleStrategy
@@ -100,7 +106,7 @@ class RiskService:
     def evaluate_rebalance(
         self,
         run_id: uuid.UUID,
-        spot: float = 25000.0,
+        spot: float = DEFAULT_FALLBACK_SPOT,
     ) -> StrategyDecision:
         """
         Rebalance check evaluated at most once per second.
@@ -118,7 +124,7 @@ class RiskService:
             return StrategyDecision(decision_type=DecisionType.NO_ACTION, action_reason=ActionReason.ENTRY)
 
         # Resolve live spot from QuoteStore if available
-        live_spot = self.quote_store.get_ltp("NSE:NIFTY 50") or self.quote_store.get_ltp("256265")
+        live_spot = self.quote_store.get_ltp(NIFTY_INDEX_SYMBOL) or self.quote_store.get_ltp(str(NIFTY_INDEX_TOKEN))
         if live_spot and live_spot > 0:
             spot = live_spot
 
@@ -164,7 +170,7 @@ class RiskService:
         losing_day_avg = losing_quote.average_price if losing_quote else 0.0
 
         all_quotes = self.quote_store.get_all_quotes()
-        atm_strike = round(spot / 50.0) * 50
+        atm_strike = round(spot / NIFTY_STRIKE_STEP) * NIFTY_STRIKE_STEP
         atm_ce_ltp = 100.0
         atm_pe_ltp = 100.0
 

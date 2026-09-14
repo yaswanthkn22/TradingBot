@@ -125,32 +125,69 @@ class PositionalStrangleStrategy(Strategy):
         ce_candidates: list[CandidateStrike] = context.get("ce_candidates", [])
         pe_candidates: list[CandidateStrike] = context.get("pe_candidates", [])
 
-        # Filter safe CE strikes (> upper boundary and outside conjunction)
-        safe_ce = [
-            c for c in ce_candidates
-            if self.is_strike_safe(c.strike, OptionType.CE, spot, straddle_lower, straddle_upper, point_of_conjunction)[0]
-        ]
-        # Filter safe PE strikes (< lower boundary and outside conjunction)
-        safe_pe = [
-            c for c in pe_candidates
-            if self.is_strike_safe(c.strike, OptionType.PE, spot, straddle_lower, straddle_upper, point_of_conjunction)[0]
-        ]
+        # Resolve all 4 legs explicitly configured by user
+        chosen_ce = next(
+            (
+                c for c in ce_candidates
+                if abs(c.strike - params.short_ce_strike) < 0.1
+                or (params.short_ce_instrument and c.tradingsymbol == params.short_ce_instrument)
+            ),
+            None,
+        )
+        if not chosen_ce:
+            raise ValueError(
+                f"Short CE strike {params.short_ce_strike} not found in available option contracts for target expiry"
+            )
 
-        if not safe_ce or not safe_pe:
-            raise ValueError("Cannot find structurally safe CE and PE strikes outside straddle and conjunction bounds")
+        chosen_pe = next(
+            (
+                c for c in pe_candidates
+                if abs(c.strike - params.short_pe_strike) < 0.1
+                or (params.short_pe_instrument and c.tradingsymbol == params.short_pe_instrument)
+            ),
+            None,
+        )
+        if not chosen_pe:
+            raise ValueError(
+                f"Short PE strike {params.short_pe_strike} not found in available option contracts for target expiry"
+            )
 
-        # Select closest valid strikes outside the boundary
-        chosen_ce = min(safe_ce, key=lambda x: x.strike)
-        chosen_pe = max(safe_pe, key=lambda x: x.strike)
+        chosen_ce_hedge = next(
+            (
+                c for c in ce_candidates
+                if abs(c.strike - params.ce_hedge_strike) < 0.1
+                or (params.ce_hedge_instrument and c.tradingsymbol == params.ce_hedge_instrument)
+            ),
+            None,
+        )
+        if not chosen_ce_hedge:
+            raise ValueError(
+                f"CE hedge strike {params.ce_hedge_strike} not found in available option contracts for target expiry"
+            )
+
+        chosen_pe_hedge = next(
+            (
+                c for c in pe_candidates
+                if abs(c.strike - params.pe_hedge_strike) < 0.1
+                or (params.pe_hedge_instrument and c.tradingsymbol == params.pe_hedge_instrument)
+            ),
+            None,
+        )
+        if not chosen_pe_hedge:
+            raise ValueError(
+                f"PE hedge strike {params.pe_hedge_strike} not found in available option contracts for target expiry"
+            )
 
         return {
             "short_ce": chosen_ce,
             "short_pe": chosen_pe,
+            "hedge_ce": chosen_ce_hedge,
+            "hedge_pe": chosen_pe_hedge,
             "quantity": params.position_quantity,
             "ce_hedge_quantity": params.ce_hedge_quantity,
             "pe_hedge_quantity": params.pe_hedge_quantity,
-            "ce_hedge_instrument": params.ce_hedge_instrument,
-            "pe_hedge_instrument": params.pe_hedge_instrument,
+            "ce_hedge_instrument": chosen_ce_hedge.tradingsymbol,
+            "pe_hedge_instrument": chosen_pe_hedge.tradingsymbol,
         }
 
     def evaluate(self, context: dict[str, Any]) -> StrategyDecision:

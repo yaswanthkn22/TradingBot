@@ -1,6 +1,8 @@
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI
+from fastapi.staticfiles import StaticFiles
 
 from app.api.auth_controller import router as auth_router
 from app.api.broker_controller import router as broker_router
@@ -18,18 +20,15 @@ async def lifespan(_app: FastAPI):
     yield
 
 
-app = FastAPI(title="Trading Bot", lifespan=lifespan)
+app = FastAPI(title="Trading Bot REST API", lifespan=lifespan)
 app.include_router(auth_router)
-app.include_router(web_router)
 app.include_router(broker_router)
 app.include_router(strategy_router)
 app.include_router(configuration_router)
 app.include_router(strategy_run_router)
 app.include_router(monitoring_router)
+app.include_router(web_router)
 
-
-@app.get("/")
-def home():
-    from fastapi.responses import RedirectResponse
-
-    return RedirectResponse("/dashboard", status_code=303)
+static_dir = Path(__file__).resolve().parent / "static"
+if static_dir.exists():
+    app.mount("/", StaticFiles(directory=str(static_dir), html=True), name="static")

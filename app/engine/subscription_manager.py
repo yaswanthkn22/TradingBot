@@ -3,6 +3,12 @@ import uuid
 
 from sqlalchemy.orm import Session
 
+from app.constants import (
+    DEFAULT_FALLBACK_SPOT,
+    DEFAULT_STRIKE_WINDOW_SIZE,
+    NIFTY_INDEX_SYMBOL,
+    NIFTY_INDEX_TOKEN,
+)
 from app.domain.enums import LegStatus
 from app.gateways.market_data_gateway import MarketDataGateway
 from app.models.strategy_run import StrategyRun
@@ -27,17 +33,20 @@ class SubscriptionManager:
         self.token_to_symbol: dict[str, str] = {}
         self.symbol_to_token: dict[str, str] = {}
 
-    def get_subscribed_tokens(self, active_runs: list[StrategyRun], current_spot: float = 25000.0) -> list[int]:
+    def get_subscribed_tokens(
+        self, active_runs: list[StrategyRun], current_spot: float = DEFAULT_FALLBACK_SPOT
+    ) -> list[int]:
         tokens: set[int] = set()
 
         # Always include NIFTY 50 index token for live spot tracking
-        tokens.add(256265)
-        self.token_to_symbol["256265"] = "NSE:NIFTY 50"
-        self.symbol_to_token["NSE:NIFTY 50"] = "256265"
+        index_token_str = str(NIFTY_INDEX_TOKEN)
+        tokens.add(NIFTY_INDEX_TOKEN)
+        self.token_to_symbol[index_token_str] = NIFTY_INDEX_SYMBOL
+        self.symbol_to_token[NIFTY_INDEX_SYMBOL] = index_token_str
 
         spot = current_spot
         if self.quote_store:
-            live_spot = self.quote_store.get_ltp("NSE:NIFTY 50") or self.quote_store.get_ltp("256265")
+            live_spot = self.quote_store.get_ltp(NIFTY_INDEX_SYMBOL) or self.quote_store.get_ltp(index_token_str)
             if live_spot and live_spot > 0:
                 spot = live_spot
 
@@ -52,9 +61,9 @@ class SubscriptionManager:
                     self.symbol_to_token[leg.tradingsymbol] = str(tok)
 
             # 2. Add ±40 strike window around current ATM using official or synthetic contracts
-            window_size = 40
+            window_size = DEFAULT_STRIKE_WINDOW_SIZE
             if run.snapshot:
-                window_size = run.snapshot.parameters.get("strike_window_size", 40)
+                window_size = run.snapshot.parameters.get("strike_window_size", DEFAULT_STRIKE_WINDOW_SIZE)
 
             target_expiry = self.instrument_service.get_following_tuesday_expiry(
                 connection=run.broker_connection

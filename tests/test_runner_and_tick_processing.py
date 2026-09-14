@@ -3,6 +3,7 @@ import os
 
 os.environ["TRADINGBOT_DATABASE_URL"] = "sqlite:///./test_tradingbot.db"
 os.environ["TRADINGBOT_JWT_SECRET_KEY"] = "test-secret-that-is-at-least-32-bytes-long"
+os.environ["TRADINGBOT_MARKET_DATA_PROVIDER"] = "mock"
 
 import pytest
 
@@ -10,7 +11,7 @@ from app.database import Base, SessionLocal, engine, init_db
 from app.domain.enums import LegStatus, LegType, OptionType, RunMode, RunStatus
 from app.domain.strategies.base import CandidateStrike
 from app.engine.runner import StrategyRunner
-from app.gateways.zerodha_market_data_gateway import MockMarketDataGateway
+from tests.mocks.mock_market_data_gateway import MockMarketDataGateway
 from app.repositories.broker_connection_repository import BrokerConnectionRepository
 from app.repositories.strategy_configuration_repository import StrategyConfigurationRepository
 from app.repositories.strategy_leg_repository import StrategyLegRepository
@@ -53,6 +54,10 @@ def test_runner_tick_processing_and_rebalance():
                 "imbalance_threshold": 40.0,
                 "maximum_rebalances": 5,
                 "order_retry_count": 3,
+                "short_ce_strike": 25300.0,
+                "short_pe_strike": 24700.0,
+                "ce_hedge_strike": 25700.0,
+                "pe_hedge_strike": 24300.0,
                 "ce_hedge_quantity": 50,
                 "pe_hedge_quantity": 50,
             },

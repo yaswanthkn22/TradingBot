@@ -6,6 +6,13 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
+from app.constants import (
+    DEFAULT_FALLBACK_SPOT,
+    DEFAULT_POSITION_QUANTITY,
+    DEFAULT_STRIKE_WINDOW_SIZE,
+    NIFTY_INDEX_SYMBOL,
+    NIFTY_STRIKE_STEP,
+)
 from app.domain.enums import BrokerCode, OptionType, TokenStatus
 from app.gateways.broker_gateway_factory import BrokerGatewayFactory
 from app.models.broker_connection import BrokerConnection
@@ -117,16 +124,16 @@ class InstrumentService:
     def get_option_chain_instruments(
         self,
         expiry: date,
-        spot: float = 25000.0,
-        window_size: int = 40,
+        spot: float = DEFAULT_FALLBACK_SPOT,
+        window_size: int = DEFAULT_STRIKE_WINDOW_SIZE,
         connection: BrokerConnection | None = None,
     ) -> list[dict[str, Any]]:
         """
         Returns official Zerodha tokens and symbols for ±window_size strikes around ATM.
         """
-        atm_strike = round(spot / 50.0) * 50
-        min_strike = atm_strike - (window_size * 50)
-        max_strike = atm_strike + (window_size * 50)
+        atm_strike = round(spot / NIFTY_STRIKE_STEP) * NIFTY_STRIKE_STEP
+        min_strike = atm_strike - (window_size * NIFTY_STRIKE_STEP)
+        max_strike = atm_strike + (window_size * NIFTY_STRIKE_STEP)
         exp_str = expiry.strftime("%Y-%m-%d")
 
         instruments = self.fetch_instruments(connection=connection)
@@ -141,7 +148,7 @@ class InstrumentService:
                         "strike": item["strike"],
                         "option_type": OptionType.CE if item["instrument_type"] == "CE" else OptionType.PE,
                         "expiry": expiry,
-                        "lot_size": item.get("lot_size", 50),
+                        "lot_size": item.get("lot_size", DEFAULT_POSITION_QUANTITY),
                     })
 
         if matched:
@@ -154,7 +161,7 @@ class InstrumentService:
 
         results = []
         for i in range(-window_size, window_size + 1):
-            strike = float(atm_strike + (i * 50))
+            strike = float(atm_strike + (i * NIFTY_STRIKE_STEP))
             # CE
             ce_symbol = f"NIFTY{year_code}{month_code}{int(strike)}CE"
             ce_token = str(int(strike) * 10 + 1)
@@ -164,7 +171,7 @@ class InstrumentService:
                 "strike": strike,
                 "option_type": OptionType.CE,
                 "expiry": expiry,
-                "lot_size": 50,
+                "lot_size": DEFAULT_POSITION_QUANTITY,
             })
             # PE
             pe_symbol = f"NIFTY{year_code}{month_code}{int(strike)}PE"
@@ -175,13 +182,16 @@ class InstrumentService:
                 "strike": strike,
                 "option_type": OptionType.PE,
                 "expiry": expiry,
-                "lot_size": 50,
+                "lot_size": DEFAULT_POSITION_QUANTITY,
             })
 
         return results
 
     def get_live_market_context(
-        self, connection: BrokerConnection | None, window_size: int = 40
+        self,
+        connection: BrokerConnection | None,
+        window_size: int = DEFAULT_STRIKE_WINDOW_SIZE,
+        target_expiry: date | None = None,
     ) -> dict[str, Any] | None:
         """
         Fetches live NIFTY 50 spot, ATM straddle, Point of Conjunction,
@@ -205,16 +215,19 @@ class InstrumentService:
             kite.set_access_token(access_token)
 
             # 1. Fetch live NIFTY 50 spot price
-            spot_quotes = kite.quote(["NSE:NIFTY 50"])
-            spot_data = spot_quotes.get("NSE:NIFTY 50", {})
-            spot = float(spot_data.get("last_price") or spot_data.get("ohlc", {}).get("close") or 25000.0)
+            spot_quotes = kite.quote([NIFTY_INDEX_SYMBOL])
+            spot_data = spot_quotes.get(NIFTY_INDEX_SYMBOL, {})
+            last_price = spot_data.get("last_price") or spot_data.get("ohlc", {}).get("close")
+            if not last_price:
+                return None
+            spot = float(last_price)
 
-            # 2. Target Tuesday expiry
-            target_expiry = self.get_following_tuesday_expiry(connection=connection)
+            # 2. Target expiry (user selected or following Tuesday)
+            expiry_to_use = target_expiry or self.get_following_tuesday_expiry(connection=connection)
 
             # 3. Target option chain instruments
             chain = self.get_option_chain_instruments(
-                expiry=target_expiry,
+                expiry=expiry_to_use,
                 spot=spot,
                 window_size=window_size,
                 connection=connection,

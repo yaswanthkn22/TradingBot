@@ -74,6 +74,10 @@ def test_full_run_lifecycle_and_api():
             "imbalance_threshold": 40.0,
             "maximum_rebalances": 5,
             "order_retry_count": 3,
+            "short_ce_strike": 25200.0,
+            "short_pe_strike": 24800.0,
+            "ce_hedge_strike": 25600.0,
+            "pe_hedge_strike": 24400.0,
             "ce_hedge_quantity": 50,
             "pe_hedge_quantity": 50,
             "live_or_paper_mode": "PAPER",
@@ -137,4 +141,74 @@ def test_full_run_lifecycle_and_api():
     closed_pos_resp = client.get(f"/strategy-runs/{run_id}/positions")
     assert closed_pos_resp.status_code == 200
     assert len(closed_pos_resp.json()) == 0  # no open legs
+
+
+def test_zerodha_unauthenticated_fails_fast(monkeypatch):
+    from app.config import get_settings
+    client = TestClient(app)
+    # Register & Login
+    client.post(
+        "/auth/register",
+        data={"email": "failfast@example.com", "password": "securepassword123"},
+        follow_redirects=False,
+    )
+    client.post(
+        "/auth/login",
+        data={"email": "failfast@example.com", "password": "securepassword123"},
+        follow_redirects=False,
+    )
+
+    template_data = {
+        "strategy_code": "NIFTY_POSITIONAL_STRANGLE",
+        "name": "FailFast Test",
+        "parameters": {
+            "underlying": "NIFTY",
+            "position_quantity": 50,
+            "strike_window_size": 40,
+            "target_points": 50.0,
+            "overall_stop_loss_points": 25.0,
+            "trailing_activation_points": 40.0,
+            "trailing_lock_percentage": 80.0,
+            "individual_leg_stop_loss_percentage": 50.0,
+            "imbalance_threshold": 40.0,
+            "maximum_rebalances": 5,
+            "order_retry_count": 3,
+            "short_ce_strike": 25200.0,
+            "short_pe_strike": 24800.0,
+            "ce_hedge_strike": 25600.0,
+            "pe_hedge_strike": 24400.0,
+            "ce_hedge_quantity": 50,
+            "pe_hedge_quantity": 50,
+            "live_or_paper_mode": "PAPER",
+        },
+    }
+    create_tpl_resp = client.post("/strategy-configurations", json=template_data)
+    template_id = create_tpl_resp.json()["id"]
+
+    create_run_resp = client.post(
+        "/strategy-runs",
+        data={"template_id": template_id},
+        headers={"accept": "application/json"},
+    )
+    run_id = create_run_resp.json()["id"]
+
+    # Enforce zerodha provider without valid token
+    monkeypatch.setenv("TRADINGBOT_MARKET_DATA_PROVIDER", "zerodha")
+    monkeypatch.setenv("MARKET_DATA_PROVIDER", "zerodha")
+    from app.config import get_settings
+    get_settings.cache_clear()
+    start_resp = client.post(
+        f"/strategy-runs/{run_id}/start",
+        headers={"accept": "application/json"},
+    )
+    # Must fail fast with 400 Bad Request
+    assert start_resp.status_code == 400
+    assert "no valid Zerodha broker connection is authenticated" in start_resp.json()["detail"]
+
+    # Verify run record caught failure reason
+    run_detail_resp = client.get(f"/strategy-runs/{run_id}")
+    assert run_detail_resp.status_code == 200
+    assert "no valid Zerodha broker connection is authenticated" in run_detail_resp.json()["start_failure_reason"]
+    get_settings.cache_clear()
+
 

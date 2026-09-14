@@ -5,13 +5,21 @@ import uuid
 
 from sqlalchemy.orm import Session
 
+from app.constants import (
+    DEFAULT_PNL_SNAPSHOT_INTERVAL_SECONDS,
+    DEFAULT_TARGET_POINTS,
+    DEFAULT_TRAILING_ACTIVATION_PERCENTAGE,
+    DEFAULT_TRAILING_ACTIVATION_POINTS,
+    DEFAULT_TRAILING_LOCK_PERCENTAGE,
+    DEFAULT_WORKER_POLL_INTERVAL_SECONDS,
+)
 from app.database import SessionLocal
 from app.domain.enums import LegStatus, LegType, RunStatus
 from app.domain.strategies.base import DecisionType, StrategyDecision
 from app.engine.quote_store import QuoteStore
 from app.engine.subscription_manager import SubscriptionManager
 from app.gateways.market_data_gateway import MarketDataGateway
-from app.gateways.zerodha_market_data_gateway import MockMarketDataGateway, ZerodhaMarketDataGateway
+from app.gateways.market_data_gateway_factory import get_market_data_gateway
 from app.models.strategy_run import StrategyRun
 from app.repositories.strategy_run_repository import StrategyRunRepository
 from app.services.pnl_service import PnlService
@@ -24,7 +32,11 @@ logger = logging.getLogger(__name__)
 class StrategyRunner:
     def __init__(self, gateway: MarketDataGateway | None = None):
         self.quote_store = QuoteStore()
-        self.gateway = gateway or MockMarketDataGateway()
+        if gateway is not None:
+            self.gateway = gateway
+        else:
+            with SessionLocal() as db:
+                self.gateway = get_market_data_gateway(db)
         self._token_to_symbol: dict[str, str] = {}
         self._running = False
         self._last_pnl_time = 0.0
@@ -53,13 +65,17 @@ class StrategyRunner:
                     (short_pe.entry_reference_price or 0.0) if short_pe else 0.0
                 )
 
-                target_pts = 50.0
-                trail_act = 40.0
-                trail_lock = 80.0
+                target_pts = DEFAULT_TARGET_POINTS
+                trail_act = DEFAULT_TRAILING_ACTIVATION_POINTS
+                trail_lock = DEFAULT_TRAILING_LOCK_PERCENTAGE
                 if run.snapshot:
-                    target_pts = run.snapshot.parameters.get("target_points", 50.0)
-                    trail_act = run.snapshot.parameters.get("trailing_activation_points", target_pts * 0.80)
-                    trail_lock = run.snapshot.parameters.get("trailing_lock_percentage", 80.0)
+                    target_pts = run.snapshot.parameters.get("target_points", DEFAULT_TARGET_POINTS)
+                    trail_act = run.snapshot.parameters.get(
+                        "trailing_activation_points", target_pts * DEFAULT_TRAILING_ACTIVATION_PERCENTAGE
+                    )
+                    trail_lock = run.snapshot.parameters.get(
+                        "trailing_lock_percentage", DEFAULT_TRAILING_LOCK_PERCENTAGE
+                    )
 
                 quotes_map = {q.tradingsymbol: q.last_price for q in self.quote_store.get_all_quotes()}
                 pnl_data = pnl_service.calculate_pnl(
@@ -99,9 +115,9 @@ class StrategyRunner:
                         price_feed=price_feed,
                     )
 
-            # 3. Capture PnL snapshots every 5 seconds
+            # 3. Capture PnL snapshots periodically
             now_ts = time.time()
-            if (now_ts - self._last_pnl_time) >= 5.0:
+            if (now_ts - self._last_pnl_time) >= DEFAULT_PNL_SNAPSHOT_INTERVAL_SECONDS:
                 self._last_pnl_time = now_ts
                 for run in active_runs:
                     pnl_service.capture_snapshot(run.id, pnl_data)
@@ -114,26 +130,6 @@ class StrategyRunner:
             run_repo = StrategyRunRepository(db)
             active_runs = run_repo.get_active_runs()
 
-            # If user has a valid Zerodha connection, connect live WebSocket KiteTicker!
-            from app.domain.enums import TokenStatus
-            from app.security import decrypt_credential
-
-            if isinstance(self.gateway, MockMarketDataGateway):
-                for run in active_runs:
-                    conn = run.broker_connection
-                    if conn and conn.token_status == TokenStatus.VALID:
-                        api_key = decrypt_credential(conn.encrypted_api_key_ref)
-                        access_token = decrypt_credential(conn.encrypted_access_token_ref)
-                        if api_key and access_token:
-                            logger.info(
-                                "Connecting live ZerodhaMarketDataGateway for %s...",
-                                conn.broker_user_id,
-                            )
-                            self.gateway = ZerodhaMarketDataGateway(
-                                api_key=api_key, access_token=access_token
-                            )
-                            break
-
             sub_mgr = SubscriptionManager(db, self.gateway, self.quote_store)
             sub_mgr.get_subscribed_tokens(active_runs)
             self._token_to_symbol.update(sub_mgr.token_to_symbol)
@@ -141,7 +137,7 @@ class StrategyRunner:
         self.gateway.connect(on_ticks=self.on_ticks)
         logger.info("StrategyRunner connected and streaming ticks.")
 
-    def run_loop(self, poll_interval: float = 1.0) -> None:
+    def run_loop(self, poll_interval: float = DEFAULT_WORKER_POLL_INTERVAL_SECONDS) -> None:
         """Main execution loop for runner worker process."""
         self.startup()
         try:

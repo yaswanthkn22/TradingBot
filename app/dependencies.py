@@ -15,15 +15,10 @@ from app.models.user import User
 from app.config import get_settings
 from app.security import decode_access_token
 from app.services.authentication_service import AuthenticationService
-from app.services.template_service import TemplateService
 from app.services.user_service import UserService
 
 
 DbSession = Annotated[Session, Depends(get_db)]
-
-
-def get_template_service() -> TemplateService:
-    return TemplateService()
 
 
 def get_user_service(db: DbSession) -> UserService:
@@ -64,7 +59,6 @@ def get_pnl_service(db: DbSession) -> "PnlService":
     return PnlService(db)
 
 
-TemplateServiceDep = Annotated[TemplateService, Depends(get_template_service)]
 UserServiceDep = Annotated[UserService, Depends(get_user_service)]
 AuthenticationServiceDep = Annotated[
     AuthenticationService,
@@ -95,6 +89,10 @@ PnlServiceDep = Annotated[
 def get_current_user(request: Request, user_service: UserServiceDep) -> User:
     settings = get_settings()
     token = request.cookies.get(settings.auth_cookie_name)
+    if not token and "authorization" in request.headers:
+        auth_header = request.headers["authorization"]
+        if auth_header.lower().startswith("bearer "):
+            token = auth_header[7:].strip()
     user_id = decode_access_token(token) if token else None
     user = user_service.get_by_id(user_id) if user_id else None
 

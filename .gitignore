@@ -8,3 +8,4 @@ test_tradingbot.db
 *.db-shm
 *.db-wal
 *.log
+.vscode
