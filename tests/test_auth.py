@@ -18,21 +18,19 @@ def test_register_login_me_logout():
     client = TestClient(app)
 
     response = client.post(
-        "/auth/register",
-        data={"email": "user@example.com", "password": "strong-password"},
-        follow_redirects=False,
+        "/api/auth/register",
+        json={"email": "user@example.com", "password": "strong-password"},
     )
-    assert response.status_code == 303
+    assert response.status_code == 201
 
     response = client.post(
-        "/auth/login",
-        data={"email": "user@example.com", "password": "strong-password"},
-        follow_redirects=False,
+        "/api/auth/login",
+        json={"email": "user@example.com", "password": "strong-password"},
     )
-    assert response.status_code == 303
+    assert response.status_code == 200
     assert "access_token" in response.cookies
 
-    response = client.get("/auth/me")
+    response = client.get("/api/auth/me")
     assert response.status_code == 200
     assert response.json()["email"] == "user@example.com"
 
@@ -40,10 +38,10 @@ def test_register_login_me_logout():
     assert response.status_code == 200
     assert "user@example.com" in response.text
 
-    response = client.post("/auth/logout", follow_redirects=False)
-    assert response.status_code == 303
+    response = client.post("/api/auth/logout")
+    assert response.status_code == 200
 
-    response = client.get("/auth/me")
+    response = client.get("/api/auth/me")
     assert response.status_code == 401
 
 
@@ -51,15 +49,13 @@ def test_invalid_login_returns_401():
     client = TestClient(app)
 
     client.post(
-        "/auth/register",
-        data={"email": "invalid-login@example.com", "password": "strong-password"},
-        follow_redirects=False,
+        "/api/auth/register",
+        json={"email": "invalid-login@example.com", "password": "strong-password"},
     )
 
     response = client.post(
-        "/auth/login",
-        data={"email": "invalid-login@example.com", "password": "wrong-password"},
-        follow_redirects=False,
+        "/api/auth/login",
+        json={"email": "invalid-login@example.com", "password": "wrong-password"},
     )
 
     assert response.status_code == 401

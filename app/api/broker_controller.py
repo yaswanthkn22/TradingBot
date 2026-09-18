@@ -34,7 +34,6 @@ def _build_status_response(conn) -> BrokerStatusResponse:
 
 
 @router.get("/api/broker/status", response_model=BrokerStatusResponse)
-@router.get("/broker/status", response_model=BrokerStatusResponse)
 def get_broker_status(
     current_user: CurrentUser,
     broker_service: BrokerConnectionServiceDep,
@@ -44,25 +43,14 @@ def get_broker_status(
 
 
 @router.post("/api/broker/credentials", response_model=BrokerStatusResponse)
-@router.post("/broker/save-credentials")
-async def save_credentials(
-    request: Request,
+def save_credentials(
+    request: SaveCredentialsRequest,
     current_user: CurrentUser,
     broker_service: BrokerConnectionServiceDep,
 ):
-    content_type = request.headers.get("content-type", "")
-    is_json = "application/json" in content_type
-
-    if is_json:
-        body = await request.json()
-        broker_user_id = body.get("broker_user_id", "").strip()
-        api_key = body.get("api_key", "").strip()
-        api_secret = body.get("api_secret", "").strip()
-    else:
-        form = await request.form()
-        broker_user_id = str(form.get("broker_user_id", "")).strip()
-        api_key = str(form.get("api_key", "")).strip()
-        api_secret = str(form.get("api_secret", "")).strip()
+    broker_user_id = request.broker_user_id.strip()
+    api_key = request.api_key.strip()
+    api_secret = request.api_secret.strip()
 
     if not broker_user_id or not api_key or not api_secret:
         raise HTTPException(
@@ -78,15 +66,10 @@ async def save_credentials(
         broker_code=BrokerCode.ZERODHA,
     )
 
-    status_resp = _build_status_response(conn)
-    if is_json or "application/json" in request.headers.get("accept", ""):
-        return status_resp
-
-    return RedirectResponse("/broker", status_code=status.HTTP_303_SEE_OTHER)
+    return _build_status_response(conn)
 
 
 @router.get("/api/broker/login-url")
-@router.get("/broker/login-url")
 def get_login_url(
     current_user: CurrentUser,
     broker_service: BrokerConnectionServiceDep,
@@ -131,7 +114,6 @@ def broker_callback(
 
 
 @router.post("/api/broker/validate")
-@router.post("/broker/validate")
 def validate_broker(
     current_user: CurrentUser,
     broker_service: BrokerConnectionServiceDep,
@@ -145,9 +127,7 @@ def validate_broker(
 
 
 @router.post("/api/broker/disconnect")
-@router.post("/broker/disconnect")
 def disconnect_broker(
-    request: Request,
     current_user: CurrentUser,
     broker_service: BrokerConnectionServiceDep,
 ):
@@ -155,11 +135,4 @@ def disconnect_broker(
     if conn:
         broker_service.disconnect(conn.id)
 
-    is_json = (
-        "application/json" in request.headers.get("content-type", "")
-        or "application/json" in request.headers.get("accept", "")
-    )
-    if is_json:
-        return {"status": "disconnected"}
-
-    return RedirectResponse("/broker", status_code=status.HTTP_303_SEE_OTHER)
+    return {"status": "disconnected"}

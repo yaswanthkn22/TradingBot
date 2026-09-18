@@ -65,16 +65,13 @@ class StrategyRunner:
                     (short_pe.entry_reference_price or 0.0) if short_pe else 0.0
                 )
 
-                target_pts = DEFAULT_TARGET_POINTS
-                trail_act = DEFAULT_TRAILING_ACTIVATION_POINTS
-                trail_lock = DEFAULT_TRAILING_LOCK_PERCENTAGE
                 if run.snapshot:
-                    target_pts = run.snapshot.parameters.get("target_points", DEFAULT_TARGET_POINTS)
+                    target_pts = run.snapshot.parameters.get("target_points")
                     trail_act = run.snapshot.parameters.get(
-                        "trailing_activation_points", target_pts * DEFAULT_TRAILING_ACTIVATION_PERCENTAGE
+                        "trailing_activation_points"
                     )
                     trail_lock = run.snapshot.parameters.get(
-                        "trailing_lock_percentage", DEFAULT_TRAILING_LOCK_PERCENTAGE
+                        "trailing_lock_percentage"
                     )
 
                 quotes_map = {q.tradingsymbol: q.last_price for q in self.quote_store.get_all_quotes()}

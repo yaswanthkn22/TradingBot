@@ -746,7 +746,6 @@ function TemplatesView({ brokerStatus, onDeployRun, showNotification }) {
     imbalance_threshold: 40.0,
     maximum_rebalances: 5,
     order_retry_count: 3,
-    strike_selection_mode: 'AUTO',
     short_ce_strike: '',
     short_pe_strike: '',
     short_ce_strike: '25200',
@@ -834,7 +833,6 @@ function TemplatesView({ brokerStatus, onDeployRun, showNotification }) {
       imbalance_threshold: p.imbalance_threshold ?? 40.0,
       maximum_rebalances: p.maximum_rebalances ?? 5,
       order_retry_count: p.order_retry_count ?? 3,
-      strike_selection_mode: p.strike_selection_mode || 'AUTO',
       short_ce_strike: p.short_ce_strike != null ? String(p.short_ce_strike) : '',
       short_pe_strike: p.short_pe_strike != null ? String(p.short_pe_strike) : '',
       short_ce_strike: p.short_ce_strike != null ? String(p.short_ce_strike) : '25200',
@@ -918,7 +916,6 @@ function TemplatesView({ brokerStatus, onDeployRun, showNotification }) {
           imbalance_threshold: Number(formData.imbalance_threshold),
           maximum_rebalances: Number(formData.maximum_rebalances),
           order_retry_count: Number(formData.order_retry_count),
-          strike_selection_mode: formData.strike_selection_mode || 'AUTO',
           short_ce_strike: formData.short_ce_strike !== '' ? Number(formData.short_ce_strike) : null,
           short_pe_strike: formData.short_pe_strike !== '' ? Number(formData.short_pe_strike) : null,
           short_ce_strike: shortCe,
@@ -1035,47 +1032,43 @@ function TemplatesView({ brokerStatus, onDeployRun, showNotification }) {
                 <div className="grid grid-cols-2 gap-2 mt-4 text-xs bg-slate-950/60 p-3 rounded-lg border border-slate-800/80">
                   <div>
                     <span className="text-slate-500">Position Qty:</span>{' '}
-                    <strong className="text-slate-200">{tpl.parameters?.position_quantity || 50} units</strong>
+                    <strong className="text-slate-200">{tpl.parameters?.position_quantity ?? 'Not provided'}{tpl.parameters?.position_quantity != null ? ' units' : ''}</strong>
                   </div>
                   <div>
                     <span className="text-slate-500">Combined Target:</span>{' '}
-                    <strong className="text-emerald-400">{tpl.parameters?.target_points || 50.0} pts</strong>
+                    <strong className="text-emerald-400">{tpl.parameters?.target_points ?? 'Not provided'}{tpl.parameters?.target_points != null ? ' pts' : ''}</strong>
                   </div>
                   <div>
                     <span className="text-slate-500">Combined SL:</span>{' '}
-                    <strong className="text-rose-400">{tpl.parameters?.overall_stop_loss_points || 25.0} pts</strong>
+                    <strong className="text-rose-400">{tpl.parameters?.overall_stop_loss_points ?? 'Not provided'}{tpl.parameters?.overall_stop_loss_points != null ? ' pts' : ''}</strong>
                   </div>
                   <div>
                     <span className="text-slate-500">Trailing Trail:</span>{' '}
-                    <strong className="text-amber-400">+{tpl.parameters?.trailing_activation_points || 40.0} pts ({tpl.parameters?.trailing_lock_percentage || 80}% lock)</strong>
+                    <strong className="text-amber-400">
+                      {tpl.parameters?.trailing_activation_points != null && tpl.parameters?.trailing_lock_percentage != null
+                        ? `+${tpl.parameters.trailing_activation_points} pts (${tpl.parameters.trailing_lock_percentage}% lock)`
+                        : 'Not provided'}
+                    </strong>
                   </div>
                   <div className="col-span-2">
-                    <span className="text-slate-500">Strike Selection:</span>{' '}
-                    {tpl.parameters?.strike_selection_mode === 'MANUAL' ? (
-                      <strong className="text-purple-300 font-mono">
-                        MANUAL: CE {tpl.parameters?.short_ce_strike || 'Auto'} / PE {tpl.parameters?.short_pe_strike || 'Auto'}
-                      </strong>
-                    ) : (
-                      <strong className="text-blue-300">AUTO (3-Layer Safety Rules)</strong>
-                    )}
                     <span className="text-slate-500">Short Legs:</span>{' '}
                     <strong className="text-purple-300 font-mono">
-                      CE {tpl.parameters?.short_ce_strike || 'N/A'} / PE {tpl.parameters?.short_pe_strike || 'N/A'}
+                      CE {tpl.parameters?.short_ce_strike ?? 'Not provided'} / PE {tpl.parameters?.short_pe_strike ?? 'Not provided'}
                     </strong>
                   </div>
                   <div className="col-span-2">
                     <span className="text-slate-500">Mandatory Hedges:</span>{' '}
                     <strong className="text-emerald-300 font-mono">
-                      CE {tpl.parameters?.ce_hedge_strike || 'N/A'} ({tpl.parameters?.ce_hedge_quantity || 50}u) / PE {tpl.parameters?.pe_hedge_strike || 'N/A'} ({tpl.parameters?.pe_hedge_quantity || 50}u)
+                      CE {tpl.parameters?.ce_hedge_strike ?? 'Not provided'} ({tpl.parameters?.ce_hedge_quantity ?? 'Not provided'}{tpl.parameters?.ce_hedge_quantity != null ? 'u' : ''}) / PE {tpl.parameters?.pe_hedge_strike ?? 'Not provided'} ({tpl.parameters?.pe_hedge_quantity ?? 'Not provided'}{tpl.parameters?.pe_hedge_quantity != null ? 'u' : ''})
                     </strong>
                   </div>
                   <div>
                     <span className="text-slate-500">Imbalance Rule:</span>{' '}
-                    <strong className="text-slate-200">{tpl.parameters?.imbalance_threshold || 40}% gap</strong>
+                    <strong className="text-slate-200">{tpl.parameters?.imbalance_threshold ?? 'Not provided'}{tpl.parameters?.imbalance_threshold != null ? '% gap' : ''}</strong>
                   </div>
                   <div>
                     <span className="text-slate-500">Max Rebalances:</span>{' '}
-                    <strong className="text-slate-200">{tpl.parameters?.maximum_rebalances || 5}</strong>
+                    <strong className="text-slate-200">{tpl.parameters?.maximum_rebalances ?? 'Not provided'}</strong>
                   </div>
                 </div>
               </div>

@@ -8,7 +8,6 @@ router = APIRouter(tags=["monitoring"])
 
 
 @router.get("/api/strategy-runs/{run_id}/orders")
-@router.get("/strategy-runs/{run_id}/orders")
 def get_orders(
     run_id: uuid.UUID,
     current_user: CurrentUser,
@@ -37,7 +36,6 @@ def get_orders(
 
 
 @router.get("/api/strategy-runs/{run_id}/positions")
-@router.get("/strategy-runs/{run_id}/positions")
 def get_positions(
     run_id: uuid.UUID,
     current_user: CurrentUser,
@@ -64,7 +62,6 @@ def get_positions(
 
 
 @router.get("/api/strategy-runs/{run_id}/legs")
-@router.get("/strategy-runs/{run_id}/legs")
 def get_legs(
     run_id: uuid.UUID,
     current_user: CurrentUser,
@@ -90,7 +87,6 @@ def get_legs(
 
 
 @router.get("/api/strategy-runs/{run_id}/hedges")
-@router.get("/strategy-runs/{run_id}/hedges")
 def get_hedges(
     run_id: uuid.UUID,
     current_user: CurrentUser,
@@ -116,7 +112,6 @@ def get_hedges(
 
 
 @router.get("/api/strategy-runs/{run_id}/pnl")
-@router.get("/strategy-runs/{run_id}/pnl")
 def get_pnl(
     run_id: uuid.UUID,
     current_user: CurrentUser,
@@ -153,7 +148,6 @@ def get_pnl(
 
 
 @router.get("/api/strategy-runs/{run_id}/summary")
-@router.get("/strategy-runs/{run_id}/summary")
 def get_summary(
     run_id: uuid.UUID,
     current_user: CurrentUser,
@@ -179,7 +173,6 @@ def get_summary(
 
 
 @router.get("/api/strategy-runs/{run_id}/events")
-@router.get("/strategy-runs/{run_id}/events")
 def get_events(
     run_id: uuid.UUID,
     current_user: CurrentUser,
@@ -203,7 +196,6 @@ def get_events(
 
 
 @router.get("/api/strategy-runs/{run_id}/logs")
-@router.get("/strategy-runs/{run_id}/logs")
 def get_logs(
     run_id: uuid.UUID,
     current_user: CurrentUser,

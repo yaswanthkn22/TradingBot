@@ -1,6 +1,5 @@
-from fastapi import APIRouter, HTTPException, Request, Response, status
-from fastapi.responses import JSONResponse, RedirectResponse
-from pydantic import ValidationError
+from fastapi import APIRouter, HTTPException, Response, status
+from fastapi.responses import JSONResponse
 
 from app.config import get_settings
 from app.dependencies import (
@@ -32,96 +31,44 @@ def set_auth_cookie(response: Response, token: str) -> None:
 
 
 @router.post("/api/auth/register", response_model=UserResponse, status_code=status.HTTP_201_CREATED)
-@router.post("/auth/register")
 async def register(
-    request: Request,
+    request: RegistrationRequest,
     user_service: UserServiceDep,
 ):
-    content_type = request.headers.get("content-type", "")
-    is_json = "application/json" in content_type
-
-    if is_json:
-        body = await request.json()
-        email = body.get("email", "").strip()
-        password = body.get("password", "")
-    else:
-        form = await request.form()
-        email = str(form.get("email", "")).strip()
-        password = str(form.get("password", ""))
-
     try:
-        req_obj = RegistrationRequest(email=email, password=password)
-        user = user_service.create_user(req_obj)
-    except ValidationError as exc:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc))
+        user = user_service.create_user(request)
     except EmailAlreadyRegisteredError:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="That email is already registered.")
 
-    user_resp = UserResponse.model_validate(user)
-    if is_json or "application/json" in request.headers.get("accept", ""):
-        return user_resp
-
-    return RedirectResponse("/auth/login", status_code=status.HTTP_303_SEE_OTHER)
+    return UserResponse.model_validate(user)
 
 
 @router.post("/api/auth/login")
-@router.post("/auth/login")
 async def login(
-    request: Request,
-    response: Response,
+    request: LoginRequest,
     authentication_service: AuthenticationServiceDep,
 ):
-    content_type = request.headers.get("content-type", "")
-    is_json = "application/json" in content_type
-
-    if is_json:
-        body = await request.json()
-        email = body.get("email", "").strip()
-        password = body.get("password", "")
-    else:
-        form = await request.form()
-        email = str(form.get("email", "")).strip()
-        password = str(form.get("password", ""))
-
     try:
-        login_obj = LoginRequest(email=email, password=password)
-        user = authentication_service.authenticate(login_obj)
-    except ValidationError as exc:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc))
+        user = authentication_service.authenticate(request)
     except (InvalidCredentialsError, InactiveUserError):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or inactive account.")
 
     token = authentication_service.issue_access_token(user.id)
     user_data = UserResponse.model_validate(user).model_dump(mode="json")
 
-    if is_json or "application/json" in request.headers.get("accept", ""):
-        res = JSONResponse({"user": user_data, "access_token": token})
-        set_auth_cookie(res, token)
-        return res
-
-    res = RedirectResponse("/", status_code=status.HTTP_303_SEE_OTHER)
+    res = JSONResponse({"user": user_data, "access_token": token})
     set_auth_cookie(res, token)
     return res
 
 
 @router.post("/api/auth/logout")
-@router.post("/auth/logout")
-def logout(request: Request):
+def logout():
     settings = get_settings()
-    is_json = (
-        "application/json" in request.headers.get("content-type", "")
-        or "application/json" in request.headers.get("accept", "")
-    )
-    if is_json:
-        res = JSONResponse({"status": "logged_out"})
-    else:
-        res = RedirectResponse("/auth/login", status_code=status.HTTP_303_SEE_OTHER)
-
+    res = JSONResponse({"status": "logged_out"})
     res.delete_cookie(settings.auth_cookie_name)
     return res
 
 
 @router.get("/api/auth/me", response_model=UserResponse)
-@router.get("/auth/me", response_model=UserResponse)
 def me(current_user: CurrentUser):
     return current_user

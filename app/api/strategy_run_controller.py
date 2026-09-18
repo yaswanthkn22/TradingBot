@@ -1,7 +1,6 @@
 import uuid
 
-from fastapi import APIRouter, Form, HTTPException, Request, status
-from fastapi.responses import JSONResponse
+from fastapi import APIRouter, HTTPException, status
 
 from app.constants import (
     DEFAULT_FALLBACK_SPOT,
@@ -23,7 +22,6 @@ router = APIRouter(tags=["strategy-runs"])
 
 
 @router.get("/api/strategy-runs", response_model=list[RunResponse])
-@router.get("/strategy-runs", response_model=list[RunResponse])
 def list_runs(
     current_user: CurrentUser,
     run_service: StrategyRunServiceDep,
@@ -32,38 +30,18 @@ def list_runs(
 
 
 @router.post("/api/strategy-runs", response_model=RunResponse)
-@router.post("/strategy-runs", response_model=RunResponse)
 async def create_run(
-    request: Request,
+    request: CreateRunRequest,
     current_user: CurrentUser,
     run_service: StrategyRunServiceDep,
 ):
-    content_type = request.headers.get("content-type", "")
-    t_id = None
-
-    if "application/json" in content_type:
-        try:
-            body = await request.json()
-            if "template_id" in body:
-                t_id = uuid.UUID(str(body["template_id"]))
-        except Exception:
-            pass
-    else:
-        try:
-            form = await request.form()
-            form_val = form.get("template_id")
-            if form_val:
-                t_id = uuid.UUID(str(form_val))
-        except Exception:
-            pass
-
-    if not t_id:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="template_id is required"
-        )
-
     try:
-        run = run_service.create_draft(user_id=current_user.id, template_id=t_id)
+        run = run_service.create_draft(
+            user_id=current_user.id,
+            template_id=request.template_id,
+            mode=request.mode,
+            broker_connection_id=request.broker_connection_id,
+        )
         return run
     except Exception as exc:
         raise HTTPException(
@@ -72,7 +50,6 @@ async def create_run(
 
 
 @router.get("/api/strategy-runs/{run_id}", response_model=RunResponse)
-@router.get("/strategy-runs/{run_id}", response_model=RunResponse)
 def get_run(
     run_id: uuid.UUID,
     current_user: CurrentUser,
@@ -87,7 +64,6 @@ def get_run(
 
 
 @router.post("/api/strategy-runs/{run_id}/start")
-@router.post("/strategy-runs/{run_id}/start")
 def start_run(
     run_id: uuid.UUID,
     current_user: CurrentUser,
@@ -112,7 +88,6 @@ def start_run(
 
 
 @router.post("/api/strategy-runs/{run_id}/exit")
-@router.post("/strategy-runs/{run_id}/exit")
 def exit_run(
     run_id: uuid.UUID,
     current_user: CurrentUser,
@@ -137,7 +112,6 @@ def exit_run(
 
 
 @router.get("/api/strategy-runs/{run_id}/status")
-@router.get("/strategy-runs/{run_id}/status")
 def get_run_status(
     run_id: uuid.UUID,
     current_user: CurrentUser,
@@ -158,7 +132,6 @@ def get_run_status(
 
 
 @router.get("/api/strategy-runs/{run_id}/configuration")
-@router.get("/strategy-runs/{run_id}/configuration")
 def get_run_configuration(
     run_id: uuid.UUID,
     current_user: CurrentUser,
