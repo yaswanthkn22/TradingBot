@@ -17,6 +17,7 @@ from app.database import SessionLocal
 from app.domain.enums import LegStatus, LegType, RunStatus
 from app.domain.strategies.base import DecisionType, StrategyDecision
 from app.engine.quote_store import QuoteStore
+from app.engine.tick_buffer import TickBuffer
 from app.engine.subscription_manager import SubscriptionManager
 from app.gateways.market_data_gateway import MarketDataGateway
 from app.gateways.market_data_gateway_factory import get_market_data_gateway
@@ -38,17 +39,26 @@ class StrategyRunner:
             with SessionLocal() as db:
                 self.gateway = get_market_data_gateway(db)
         self._token_to_symbol: dict[str, str] = {}
+        self._tick_buffer = TickBuffer()
         self._running = False
         self._last_pnl_time = 0.0
 
     def on_ticks(self, ticks: list[dict[str, Any]]) -> None:
+        """Receive ticks from the websocket without blocking its thread."""
+        self._tick_buffer.publish(ticks)
+
+    def process_pending_ticks(self, timeout: float | None = None) -> bool:
+        """Process one coalesced tick batch, waiting up to ``timeout`` seconds."""
+        ticks = self._tick_buffer.wait_and_drain(timeout=timeout)
+        if not ticks:
+            return False
+        self._process_ticks(ticks)
+        return True
+
+    def _process_ticks(self, ticks: list[dict[str, Any]]) -> None:
         with SessionLocal() as db:
             run_repo = StrategyRunRepository(db)
             active_runs = run_repo.get_active_runs()
-
-            sub_mgr = SubscriptionManager(db, self.gateway, self.quote_store)
-            sub_mgr.get_subscribed_tokens(active_runs)
-            self._token_to_symbol.update(sub_mgr.token_to_symbol)
 
             self.quote_store.update_raw_ticks(ticks, self._token_to_symbol)
 
@@ -114,22 +124,24 @@ class StrategyRunner:
 
             # 3. Capture PnL snapshots periodically
             now_ts = time.time()
-            if (now_ts - self._last_pnl_time) >= DEFAULT_PNL_SNAPSHOT_INTERVAL_SECONDS:
+            if active_runs and (now_ts - self._last_pnl_time) >= DEFAULT_PNL_SNAPSHOT_INTERVAL_SECONDS:
                 self._last_pnl_time = now_ts
                 for run in active_runs:
                     pnl_service.capture_snapshot(run.id, pnl_data)
+
+    def _sync_subscriptions(self) -> None:
+        with SessionLocal() as db:
+            run_repo = StrategyRunRepository(db)
+            active_runs = run_repo.get_active_runs()
+            sub_mgr = SubscriptionManager(db, self.gateway, self.quote_store)
+            sub_mgr.get_subscribed_tokens(active_runs)
+            self._token_to_symbol.update(sub_mgr.token_to_symbol)
 
     def startup(self) -> None:
         logger.info("Starting StrategyRunner background process...")
         self._running = True
 
-        with SessionLocal() as db:
-            run_repo = StrategyRunRepository(db)
-            active_runs = run_repo.get_active_runs()
-
-            sub_mgr = SubscriptionManager(db, self.gateway, self.quote_store)
-            sub_mgr.get_subscribed_tokens(active_runs)
-            self._token_to_symbol.update(sub_mgr.token_to_symbol)
+        self._sync_subscriptions()
 
         self.gateway.connect(on_ticks=self.on_ticks)
         logger.info("StrategyRunner connected and streaming ticks.")
@@ -138,19 +150,22 @@ class StrategyRunner:
         """Main execution loop for runner worker process."""
         self.startup()
         try:
+            next_subscription_sync = time.monotonic() + poll_interval
             while self._running:
-                # Periodically re-sync subscriptions for new active runs
-                with SessionLocal() as db:
-                    run_repo = StrategyRunRepository(db)
-                    active_runs = run_repo.get_active_runs()
-                    sub_mgr = SubscriptionManager(db, self.gateway, self.quote_store)
-                    sub_mgr.get_subscribed_tokens(active_runs)
+                now = time.monotonic()
+                wait_for = max(0.0, next_subscription_sync - now)
+                self.process_pending_ticks(timeout=wait_for)
 
-                time.sleep(poll_interval)
+                now = time.monotonic()
+                if now >= next_subscription_sync:
+                    # Periodically re-sync subscriptions for new active runs.
+                    self._sync_subscriptions()
+                    next_subscription_sync = now + poll_interval
         except (KeyboardInterrupt, SystemExit):
             self.shutdown()
 
     def shutdown(self) -> None:
         logger.info("Shutting down StrategyRunner...")
         self._running = False
+        self._tick_buffer.wake()
         self.gateway.disconnect()
