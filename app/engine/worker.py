@@ -1,4 +1,5 @@
 import logging
+import signal
 import sys
 
 from app.database import init_db
@@ -18,9 +19,18 @@ def main():
     logger.info("Initializing database...")
     init_db()
 
-    logger.info("Starting TradingBot Worker Engine...")
+    logger.info("Starting TradingBot Multi-Broker Worker Engine...")
+    runner = StrategyRunner()
+
+    def handle_signal(sig, frame):
+        logger.info("Received exit signal %s, initiating graceful shutdown...", sig)
+        runner.shutdown()
+        sys.exit(0)
+
+    signal.signal(signal.SIGINT, handle_signal)
+    signal.signal(signal.SIGTERM, handle_signal)
+
     try:
-        runner = StrategyRunner()
         runner.run_loop()
     except BrokerNotAuthorizedError as exc:
         logger.error(
@@ -33,9 +43,9 @@ def main():
         sys.exit(1)
     except Exception as exc:
         logger.exception("Fatal error in Worker Engine: %s", exc)
+        runner.shutdown()
         sys.exit(1)
 
 
 if __name__ == "__main__":
     main()
-
