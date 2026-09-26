@@ -14,7 +14,6 @@ router = APIRouter(tags=["configurations"])
 
 
 @router.get("/api/strategy-configurations", response_model=list[TemplateResponse])
-@router.get("/strategy-configurations", response_model=list[TemplateResponse])
 def list_configurations(
     current_user: CurrentUser,
     config_service: ConfigurationServiceDep,
@@ -23,7 +22,6 @@ def list_configurations(
 
 
 @router.post("/api/strategy-configurations", response_model=TemplateResponse)
-@router.post("/strategy-configurations", response_model=TemplateResponse)
 def create_configuration(
     request: TemplateCreateRequest,
     current_user: CurrentUser,
@@ -43,7 +41,6 @@ def create_configuration(
 
 
 @router.get("/api/strategy-configurations/{template_id}", response_model=TemplateResponse)
-@router.get("/strategy-configurations/{template_id}", response_model=TemplateResponse)
 def get_configuration(
     template_id: uuid.UUID,
     current_user: CurrentUser,
@@ -58,7 +55,6 @@ def get_configuration(
 
 
 @router.patch("/api/strategy-configurations/{template_id}", response_model=TemplateResponse)
-@router.patch("/strategy-configurations/{template_id}", response_model=TemplateResponse)
 def update_configuration(
     template_id: uuid.UUID,
     request: TemplateUpdateRequest,
@@ -84,7 +80,6 @@ def update_configuration(
 
 
 @router.delete("/api/strategy-configurations/{template_id}")
-@router.delete("/strategy-configurations/{template_id}")
 def delete_configuration(
     template_id: uuid.UUID,
     current_user: CurrentUser,
@@ -100,7 +95,6 @@ def delete_configuration(
 
 
 @router.post("/api/strategy-configurations/{template_id}/validate")
-@router.post("/strategy-configurations/{template_id}/validate")
 def validate_configuration_endpoint(
     template_id: uuid.UUID,
     current_user: CurrentUser,

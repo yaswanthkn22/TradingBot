@@ -200,9 +200,9 @@ class StrategyRunService:
         else:
             entry_plan = strategy.build_entry_plan({
                 "parameters": params,
-                "spot": market_context.get("spot", DEFAULT_FALLBACK_SPOT),
-                "straddle_lower": market_context.get("straddle_lower", DEFAULT_FALLBACK_SPOT - 200.0),
-                "straddle_upper": market_context.get("straddle_upper", DEFAULT_FALLBACK_SPOT + 200.0),
+                "spot": market_context.get("spot"),
+                "straddle_lower": market_context.get("straddle_lower"),
+                "straddle_upper": market_context.get("straddle_upper"),
                 "point_of_conjunction": market_context.get("point_of_conjunction"),
                 "ce_candidates": market_context.get("ce_candidates", []),
                 "pe_candidates": market_context.get("pe_candidates", []),

@@ -27,30 +27,27 @@ def test_full_run_lifecycle_and_api():
 
     # 1. Register & Login
     client.post(
-        "/auth/register",
-        data={"email": "operator@example.com", "password": "securepassword123"},
-        follow_redirects=False,
+        "/api/auth/register",
+        json={"email": "operator@example.com", "password": "securepassword123"},
     )
     login_resp = client.post(
-        "/auth/login",
-        data={"email": "operator@example.com", "password": "securepassword123"},
-        follow_redirects=False,
+        "/api/auth/login",
+        json={"email": "operator@example.com", "password": "securepassword123"},
     )
-    assert login_resp.status_code == 303
+    assert login_resp.status_code == 200
     assert "access_token" in login_resp.cookies
 
     # 2. Broker Connection Status API
-    status_resp = client.get("/broker/status")
+    status_resp = client.get("/api/broker/status")
     assert status_resp.status_code == 200
     assert status_resp.json()["ready_to_trade"] is False
 
     # Save credentials
     save_resp = client.post(
-        "/broker/save-credentials",
-        data={"broker_user_id": "CLIENT123", "api_key": "my_api_key", "api_secret": "my_api_secret"},
-        follow_redirects=False,
+        "/api/broker/credentials",
+        json={"broker_user_id": "CLIENT123", "api_key": "my_api_key", "api_secret": "my_api_secret"},
     )
-    assert save_resp.status_code == 303
+    assert save_resp.status_code == 200
 
     # 3. Strategy Catalog API
     strat_resp = client.get("/api/strategies")
@@ -83,41 +80,39 @@ def test_full_run_lifecycle_and_api():
             "live_or_paper_mode": "PAPER",
         },
     }
-    create_tpl_resp = client.post("/strategy-configurations", json=template_data)
+    create_tpl_resp = client.post("/api/strategy-configurations", json=template_data)
     assert create_tpl_resp.status_code == 200
     template_id = create_tpl_resp.json()["id"]
 
     # 5. Create Draft Strategy Run from Template
     create_run_resp = client.post(
-        "/strategy-runs",
-        data={"template_id": template_id},
-        headers={"accept": "application/json"},
+        "/api/strategy-runs",
+        json={"template_id": template_id},
     )
     assert create_run_resp.status_code == 200
     run_id = create_run_resp.json()["id"]
     assert create_run_resp.json()["status"] == "DRAFT"
 
     # Check immutable configuration snapshot was frozen
-    cfg_resp = client.get(f"/strategy-runs/{run_id}/configuration")
+    cfg_resp = client.get(f"/api/strategy-runs/{run_id}/configuration")
     assert cfg_resp.status_code == 200
     assert cfg_resp.json()["position_quantity"] == 50
 
     # 6. Start Run (executes controlled entry in paper mode)
     start_resp = client.post(
-        f"/strategy-runs/{run_id}/start",
-        headers={"accept": "application/json"},
+        f"/api/strategy-runs/{run_id}/start",
     )
     assert start_resp.status_code == 200
     assert start_resp.json()["status"] == "ACTIVE"
 
     # 7. Check Open Positions & Legs
-    positions_resp = client.get(f"/strategy-runs/{run_id}/positions")
+    positions_resp = client.get(f"/api/strategy-runs/{run_id}/positions")
     assert positions_resp.status_code == 200
     positions = positions_resp.json()
     assert len(positions) == 4  # 2 shorts + 2 hedges
 
     # Check orders
-    orders_resp = client.get(f"/strategy-runs/{run_id}/orders")
+    orders_resp = client.get(f"/api/strategy-runs/{run_id}/orders")
     assert orders_resp.status_code == 200
     orders = orders_resp.json()
     assert len(orders) == 4
@@ -125,20 +120,19 @@ def test_full_run_lifecycle_and_api():
         assert o["status"] == "FILLED"
 
     # Check events
-    events_resp = client.get(f"/strategy-runs/{run_id}/events")
+    events_resp = client.get(f"/api/strategy-runs/{run_id}/events")
     assert events_resp.status_code == 200
     assert len(events_resp.json()) >= 2
 
     # 8. Exit Run
     exit_resp = client.post(
-        f"/strategy-runs/{run_id}/exit",
-        headers={"accept": "application/json"},
+        f"/api/strategy-runs/{run_id}/exit",
     )
     assert exit_resp.status_code == 200
     assert exit_resp.json()["status"] == "EXITED"
 
     # Verify positions are now closed
-    closed_pos_resp = client.get(f"/strategy-runs/{run_id}/positions")
+    closed_pos_resp = client.get(f"/api/strategy-runs/{run_id}/positions")
     assert closed_pos_resp.status_code == 200
     assert len(closed_pos_resp.json()) == 0  # no open legs
 
@@ -148,14 +142,12 @@ def test_zerodha_unauthenticated_fails_fast(monkeypatch):
     client = TestClient(app)
     # Register & Login
     client.post(
-        "/auth/register",
-        data={"email": "failfast@example.com", "password": "securepassword123"},
-        follow_redirects=False,
+        "/api/auth/register",
+        json={"email": "failfast@example.com", "password": "securepassword123"},
     )
     client.post(
-        "/auth/login",
-        data={"email": "failfast@example.com", "password": "securepassword123"},
-        follow_redirects=False,
+        "/api/auth/login",
+        json={"email": "failfast@example.com", "password": "securepassword123"},
     )
 
     template_data = {
@@ -182,13 +174,12 @@ def test_zerodha_unauthenticated_fails_fast(monkeypatch):
             "live_or_paper_mode": "PAPER",
         },
     }
-    create_tpl_resp = client.post("/strategy-configurations", json=template_data)
+    create_tpl_resp = client.post("/api/strategy-configurations", json=template_data)
     template_id = create_tpl_resp.json()["id"]
 
     create_run_resp = client.post(
-        "/strategy-runs",
-        data={"template_id": template_id},
-        headers={"accept": "application/json"},
+        "/api/strategy-runs",
+        json={"template_id": template_id},
     )
     run_id = create_run_resp.json()["id"]
 
@@ -198,17 +189,14 @@ def test_zerodha_unauthenticated_fails_fast(monkeypatch):
     from app.config import get_settings
     get_settings.cache_clear()
     start_resp = client.post(
-        f"/strategy-runs/{run_id}/start",
-        headers={"accept": "application/json"},
+        f"/api/strategy-runs/{run_id}/start",
     )
     # Must fail fast with 400 Bad Request
     assert start_resp.status_code == 400
     assert "no valid Zerodha broker connection is authenticated" in start_resp.json()["detail"]
 
     # Verify run record caught failure reason
-    run_detail_resp = client.get(f"/strategy-runs/{run_id}")
+    run_detail_resp = client.get(f"/api/strategy-runs/{run_id}")
     assert run_detail_resp.status_code == 200
     assert "no valid Zerodha broker connection is authenticated" in run_detail_resp.json()["start_failure_reason"]
     get_settings.cache_clear()
-
-

@@ -337,45 +337,49 @@ Repositories expose readable domain methods such as `get_active_runs`, `get_unre
 
 ## 15. API boundaries
 
+All application API endpoints use the `/api` prefix. The browser-only
+`/broker/callback` route is retained for Zerodha OAuth redirects; `/dashboard`
+serves the browser application shell.
+
 The approved application APIs remain:
 
 ```http
-POST /auth/login
-POST /auth/logout
-GET  /auth/me
+POST /api/auth/login
+POST /api/auth/logout
+GET  /api/auth/me
 
-GET  /broker/status
-GET  /broker/login-url
+GET  /api/broker/status
+GET  /api/broker/login-url
 GET  /broker/callback
-POST /broker/validate
-POST /broker/disconnect
+POST /api/broker/validate
+POST /api/broker/disconnect
 
-GET /strategies
-GET /strategies/{strategyCode}
+GET /api/strategies
+GET /api/strategies/{strategyCode}
 
-GET    /strategy-configurations
-POST   /strategy-configurations
-GET    /strategy-configurations/{id}
-PATCH  /strategy-configurations/{id}
-DELETE /strategy-configurations/{id}
-POST   /strategy-configurations/{id}/validate
+GET    /api/strategy-configurations
+POST   /api/strategy-configurations
+GET    /api/strategy-configurations/{id}
+PATCH  /api/strategy-configurations/{id}
+DELETE /api/strategy-configurations/{id}
+POST   /api/strategy-configurations/{id}/validate
 
-GET  /strategy-runs
-POST /strategy-runs
-GET  /strategy-runs/{runId}
-POST /strategy-runs/{runId}/start
-POST /strategy-runs/{runId}/exit
-GET  /strategy-runs/{runId}/status
-GET  /strategy-runs/{runId}/configuration
+GET  /api/strategy-runs
+POST /api/strategy-runs
+GET  /api/strategy-runs/{runId}
+POST /api/strategy-runs/{runId}/start
+POST /api/strategy-runs/{runId}/exit
+GET  /api/strategy-runs/{runId}/status
+GET  /api/strategy-runs/{runId}/configuration
 
-GET /strategy-runs/{runId}/orders
-GET /strategy-runs/{runId}/positions
-GET /strategy-runs/{runId}/legs
-GET /strategy-runs/{runId}/hedges
-GET /strategy-runs/{runId}/pnl
-GET /strategy-runs/{runId}/summary
-GET /strategy-runs/{runId}/logs
-GET /strategy-runs/{runId}/events
+GET /api/strategy-runs/{runId}/orders
+GET /api/strategy-runs/{runId}/positions
+GET /api/strategy-runs/{runId}/legs
+GET /api/strategy-runs/{runId}/hedges
+GET /api/strategy-runs/{runId}/pnl
+GET /api/strategy-runs/{runId}/summary
+GET /api/strategy-runs/{runId}/logs
+GET /api/strategy-runs/{runId}/events
 ```
 
 Order placement and strategy decisions remain internal execution-service operations.
@@ -460,4 +464,3 @@ Factories
 Singleton services
     → avoided in favor of explicit dependency injection
 ```
-

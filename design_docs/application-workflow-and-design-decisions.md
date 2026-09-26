@@ -81,9 +81,9 @@ Only active users may access authenticated application functionality or operate 
 Initial endpoints:
 
 ```http
-POST /auth/login
-POST /auth/logout
-GET  /auth/me
+POST /api/auth/login
+POST /api/auth/logout
+GET  /api/auth/me
 ```
 
 Application authentication and broker authentication are separate concerns. A valid application login does not imply a valid Zerodha connection.
@@ -126,11 +126,11 @@ Ready to trade = tokenStatus == VALID and brokerStatus == CONNECTED
 Initial broker endpoints:
 
 ```http
-GET  /broker/status
-GET  /broker/login-url
+GET  /api/broker/status
+GET  /api/broker/login-url
 GET  /broker/callback
-POST /broker/validate
-POST /broker/disconnect
+POST /api/broker/validate
+POST /api/broker/disconnect
 ```
 
 ## 7. Strategy run lifecycle
@@ -185,12 +185,12 @@ Hedge instruments and quantities are explicitly part of the configuration form. 
 Configuration endpoints:
 
 ```http
-GET    /strategy-configurations
-POST   /strategy-configurations
-GET    /strategy-configurations/{id}
-PATCH  /strategy-configurations/{id}
-DELETE /strategy-configurations/{id}
-POST   /strategy-configurations/{id}/validate
+GET    /api/strategy-configurations
+POST   /api/strategy-configurations
+GET    /api/strategy-configurations/{id}
+PATCH  /api/strategy-configurations/{id}
+DELETE /api/strategy-configurations/{id}
+POST   /api/strategy-configurations/{id}/validate
 ```
 
 ## 9. Run creation and start flow
@@ -198,7 +198,7 @@ POST   /strategy-configurations/{id}/validate
 ### Create a draft run
 
 ```http
-POST /strategy-runs
+POST /api/strategy-runs
 ```
 
 This creates a draft run and copies the selected template into the run configuration snapshot.
@@ -206,7 +206,7 @@ This creates a draft run and copies the selected template into the run configura
 ### Start a run
 
 ```http
-POST /strategy-runs/{runId}/start
+POST /api/strategy-runs/{runId}/start
 ```
 
 Before submitting orders, the backend verifies:
@@ -302,7 +302,7 @@ If a rebalance is partially complete, normal strategy actions must stop while th
 The user may request a complete exit:
 
 ```http
-POST /strategy-runs/{runId}/exit
+POST /api/strategy-runs/{runId}/exit
 ```
 
 The exit operation must address all strategy positions, including short CE, short PE, CE hedge, PE hedge, and residual positions created by rebalancing. The run is considered exited only after broker positions are reconciled and the intended exposure is confirmed closed.
@@ -312,14 +312,14 @@ There is no automatic re-entry after target or stop-loss. The application does n
 ## 14. Orders, positions, P&L, and monitoring APIs
 
 ```http
-GET /strategy-runs/{runId}/orders
-GET /strategy-runs/{runId}/positions
-GET /strategy-runs/{runId}/legs
-GET /strategy-runs/{runId}/hedges
-GET /strategy-runs/{runId}/pnl
-GET /strategy-runs/{runId}/summary
-GET /strategy-runs/{runId}/logs
-GET /strategy-runs/{runId}/events
+GET /api/strategy-runs/{runId}/orders
+GET /api/strategy-runs/{runId}/positions
+GET /api/strategy-runs/{runId}/legs
+GET /api/strategy-runs/{runId}/hedges
+GET /api/strategy-runs/{runId}/pnl
+GET /api/strategy-runs/{runId}/summary
+GET /api/strategy-runs/{runId}/logs
+GET /api/strategy-runs/{runId}/events
 ```
 
 The backend is authoritative for application-level run state. Broker data should be reconciled after order submission, partial fills, rejections, network failures, rebalancing, manual exit, and worker restart.
@@ -354,65 +354,70 @@ The backend owns token handling, run state, order groups, retry logic, reconcili
 
 ## 17. Approved API inventory
 
+All application API endpoints use the `/api` prefix. The only intentional
+non-API application route is `/broker/callback`, which must remain a browser
+navigation target for Zerodha OAuth redirects. `/dashboard` is the browser
+shell, not an application API endpoint.
+
 ### Authentication
 
 ```http
-POST /auth/login
-POST /auth/logout
-GET  /auth/me
+POST /api/auth/login
+POST /api/auth/logout
+GET  /api/auth/me
 ```
 
 ### Broker connection
 
 ```http
-GET  /broker/status
-GET  /broker/login-url
+GET  /api/broker/status
+GET  /api/broker/login-url
 GET  /broker/callback
-POST /broker/validate
-POST /broker/disconnect
+POST /api/broker/validate
+POST /api/broker/disconnect
 ```
 
 ### Strategy catalog
 
 ```http
-GET /strategies
-GET /strategies/{strategyCode}
+GET /api/strategies
+GET /api/strategies/{strategyCode}
 ```
 
 ### Configuration templates
 
 ```http
-GET    /strategy-configurations
-POST   /strategy-configurations
-GET    /strategy-configurations/{id}
-PATCH  /strategy-configurations/{id}
-DELETE /strategy-configurations/{id}
-POST   /strategy-configurations/{id}/validate
+GET    /api/strategy-configurations
+POST   /api/strategy-configurations
+GET    /api/strategy-configurations/{id}
+PATCH  /api/strategy-configurations/{id}
+DELETE /api/strategy-configurations/{id}
+POST   /api/strategy-configurations/{id}/validate
 ```
 
 ### Strategy runs
 
 ```http
-GET  /strategy-runs
-POST /strategy-runs
-GET  /strategy-runs/{runId}
-POST /strategy-runs/{runId}/start
-POST /strategy-runs/{runId}/exit
-GET  /strategy-runs/{runId}/status
-GET  /strategy-runs/{runId}/configuration
+GET  /api/strategy-runs
+POST /api/strategy-runs
+GET  /api/strategy-runs/{runId}
+POST /api/strategy-runs/{runId}/start
+POST /api/strategy-runs/{runId}/exit
+GET  /api/strategy-runs/{runId}/status
+GET  /api/strategy-runs/{runId}/configuration
 ```
 
 ### Monitoring
 
 ```http
-GET /strategy-runs/{runId}/orders
-GET /strategy-runs/{runId}/positions
-GET /strategy-runs/{runId}/legs
-GET /strategy-runs/{runId}/hedges
-GET /strategy-runs/{runId}/pnl
-GET /strategy-runs/{runId}/summary
-GET /strategy-runs/{runId}/logs
-GET /strategy-runs/{runId}/events
+GET /api/strategy-runs/{runId}/orders
+GET /api/strategy-runs/{runId}/positions
+GET /api/strategy-runs/{runId}/legs
+GET /api/strategy-runs/{runId}/hedges
+GET /api/strategy-runs/{runId}/pnl
+GET /api/strategy-runs/{runId}/summary
+GET /api/strategy-runs/{runId}/logs
+GET /api/strategy-runs/{runId}/events
 ```
 
 Order placement remains an internal execution-service operation rather than a general-purpose frontend endpoint.
@@ -437,4 +442,3 @@ The application may accept multiple strategy runs for the same strategy, provide
 10. Keep broker secrets and access tokens backend-only.
 11. Do not start a run after its configured entry time.
 12. Do not automatically re-enter after target or stop-loss.
-

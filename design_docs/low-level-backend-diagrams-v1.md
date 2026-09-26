@@ -635,7 +635,7 @@ sequenceDiagram
     participant Gateway
     participant Repository
 
-    Browser->>RunController: POST /strategy-runs/{id}/start
+    Browser->>RunController: POST /api/strategy-runs/{id}/start
     RunController->>RunService: start(run_id)
     RunService->>Repository: load draft run and frozen snapshot
     RunService->>StrategyFactory: get(strategy_code)
@@ -854,4 +854,3 @@ live gateway → Zerodha order submission and reconciliation
 - Confirm paper order behavior when no fresh LTP exists.
 - Confirm the final terminal condition for `COMPLETED`.
 - Confirm repository method names and transaction boundaries.
-

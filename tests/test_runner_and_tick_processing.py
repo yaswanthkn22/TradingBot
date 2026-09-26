@@ -102,6 +102,7 @@ def test_runner_tick_processing_and_rebalance():
         {"instrument_token": "1001", "last_price": 10.0, "average_price": 9.5},
         {"instrument_token": "1002", "last_price": 6.0, "average_price": 7.0},
     ])
+    runner.process_pending_ticks(timeout=0)
 
     # Verify rebalance occurred
     with SessionLocal() as db:
@@ -117,6 +118,7 @@ def test_runner_tick_processing_and_rebalance():
         {"instrument_token": "1001", "last_price": 50.0, "average_price": 40.0},
         {"instrument_token": "247502", "last_price": 6.0, "average_price": 7.0},
     ])
+    runner.process_pending_ticks(timeout=0)
 
     with SessionLocal() as db:
         run_repo = StrategyRunRepository(db)

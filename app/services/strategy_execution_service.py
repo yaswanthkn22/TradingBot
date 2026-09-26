@@ -252,7 +252,7 @@ class StrategyExecutionService:
             )
 
             resp = gateway.place_order(req)
-            fill_price = resp.average_price or 10.0
+            fill_price = resp.average_price
             self.orders.mark_filled(order.id, leg.current_quantity, fill_price)
             self.fills.create(
                 order_id=order.id,
